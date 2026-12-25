@@ -8,7 +8,7 @@ from pathlib import Path
 PORT = 8138  # nicht 8137, damit start.bat gleichzeitig laufen kann
 ROOT = Path(__file__).resolve().parent.parent
 # Nur was die App braucht, nichts anderes aus dem Ordner
-PUBLIC = ('/index.html', '/style.css', '/js/', '/data/')
+PUBLIC = ('/index.html', '/style.css', '/manifest.webmanifest', '/js/', '/data/', '/icons/')
 HOME = [ipaddress.ip_network(n) for n in ('127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
 
 

@@ -8,6 +8,12 @@ Punkt auf der Landeskarte wählen und das Panorama von dort aus sehen.
 
 Eine Internetverbindung ist nötig, weil Karten, Gelände und Bibliotheken online geladen werden.
 
+## Auf dem Startbildschirm
+Die veröffentlichte Seite am Handy öffnen (https nötig).
+- iPhone (Safari): «Teilen», «Zum Home-Bildschirm».
+- Android (Chrome): Menü ⋮, «Zum Startbildschirm hinzufügen», «Installieren».
+- PC (Chrome, Edge): Installieren-Symbol in der Adresszeile.
+
 ## Aufbau
 - `js/app.js`: Karte, Suche, Ablauf
 - `js/panorama.js`: 3D-Ansicht, Steuerung, Beschriftung
@@ -22,6 +28,8 @@ Eine Internetverbindung ist nötig, weil Karten, Gelände und Bibliotheken onlin
 - `js/dem.js`: Höhenkacheln laden
 - `data/peaks.json`: Gipfel aus OpenStreetMap, erneuern mit `python tools/build_peaks.py`
 - `tools/serve_wlan.py`: Server fürs Heimnetz
+- `icons/icon.svg`: App-Symbol, nach Änderungen `python tools/build_icons.py` (braucht Microsoft Edge)
+- `manifest.webmanifest`: Angaben für den Startbildschirm
 
 ## Datenquellen
 swisstopo (Landeskarte, SWISSIMAGE, Gelände, Suche), Tilezen/Mapzen Terrain Tiles auf AWS,

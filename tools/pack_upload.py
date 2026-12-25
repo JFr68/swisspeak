@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / 'upload'
-PARTS = ['index.html', 'style.css', 'js', 'data']  # nur was der Browser braucht
+PARTS = ['index.html', 'style.css', 'manifest.webmanifest', 'js', 'data', 'icons']  # nur was der Browser braucht
 
 if TARGET.exists():
     shutil.rmtree(TARGET)
