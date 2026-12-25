@@ -40,6 +40,11 @@ Unter «Bild» wählbar. «automatisch» beginnt am PC mit der besten Stufe, am 
 «Video» speichert eine Runde um den Gipfel (Full HD, 36 Sekunden, 30 Bilder pro Sekunde). Jedes Bild wird einzeln gerechnet und wartet auf das Gelände.
 Browser geben den Videoencoder nur auf `localhost` oder über https frei, darum fehlt der Knopf beim Zugriff übers Heimnetz.
 
+## Zwei Adressen
+Die App ist an zwei Orten online. Nach einer Änderung beide aktualisieren:
+- https://jfr68.github.io/swisspeak/: Push auf `main`
+- https://swisspeak.pages.dev: `upload-packen.bat`, dann den Ordner `upload` von Hand hochladen
+
 ## Online stellen (Cloudflare Pages)
 Adresse: https://swisspeak.pages.dev (Projekt `swisspeak`)
 
@@ -48,5 +53,7 @@ Adresse: https://swisspeak.pages.dev (Projekt `swisspeak`)
 - Aktualisieren: Projekt öffnen, «Create a new deployment», «Production», Ordner `upload` hineinziehen.
 
 ## Online stellen (GitHub Pages)
+Adresse: https://jfr68.github.io/swisspeak/ (Repository `JFr68/swisspeak`)
+
 Einmalig im GitHub-Projekt unter «Settings», «Pages»: «Deploy from a branch», Branch `main`, Ordner `/ (root)`.
 Danach geht jeder Push auf `main` von selbst online, `upload-packen.bat` braucht es dafür nicht.
