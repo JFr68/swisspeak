@@ -193,12 +193,12 @@ export class Panorama {
    * Fliegt eine ganze Runde Bild für Bild und liefert je Bild die Zeichenflächen [Landschaft, Beschriftung].
    * Sie müssen sofort kopiert werden. Danach fliegt die Drohne normal weiter.
    */
-  async *orbitFrames({ width, height, count, fps, signal }) {
+  async *orbitFrames({ width, height, scale, count, fps, signal }) {
     if (!this.drone) await this.startDrone();
     const { drone, scene, widget, container, canvas, level, auto } = this;
     if (!drone) throw new Error('Drohne konnte nicht starten');
     signal.throwIfAborted();
-    const scale = 1.5, w = width / scale, h = height / scale; // so gross wirkt die Beschriftung
+    const w = width / scale, h = height / scale; // scale bestimmt, wie gross die Beschriftung wirkt
     try {
       this.videoTime = 0;
       for (const p of this.labels) p.checked = undefined; // andere Zeitrechnung

@@ -37,7 +37,7 @@ Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Gelän
 Unter «Bild» wählbar. «automatisch» beginnt am PC mit der besten Stufe, am Handy mit der zweiten, und geht dort bei weniger als 25 Bildern pro Sekunde herunter.
 
 ## Video
-«Video» speichert eine Runde um den Gipfel (Full HD, 36 Sekunden, 30 Bilder pro Sekunde). Jedes Bild wird einzeln gerechnet und wartet auf das Gelände.
+«Video» speichert eine Runde um den Gipfel (Full HD, 36 Sekunden, 30 Bilder pro Sekunde), wahlweise im Breitformat 16:9 oder im Hochformat 9:16 fürs Handy. Jedes Bild wird einzeln gerechnet und wartet auf das Gelände.
 Browser geben den Videoencoder nur auf `localhost` oder über https frei, darum fehlt der Knopf beim Zugriff übers Heimnetz.
 
 ## Zwei Adressen

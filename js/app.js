@@ -444,9 +444,32 @@ function lockForVideo(on) {
   $('video').textContent = on ? 'Abbrechen' : 'Video';
 }
 
-$('video').addEventListener('click', async () => {
-  if (recording) { recording.abort(); return; }
-  if (!current || $('status').textContent.endsWith('…')) return; // Standort lädt noch
+const ready = () => current && !$('status').textContent.endsWith('…'); // sonst lädt der Standort noch
+
+/** Statt der Knöpfe die Formatwahl zeigen oder wieder zurück. */
+function chooseFormat(on) {
+  $('actions').hidden = on;
+  $('formats').hidden = !on;
+  if (on) $('formats').querySelector(`[data-format=${localStorage.getItem('videoFormat') === 'tall' ? 'tall' : 'wide'}]`).focus();
+  else $('video').focus();
+}
+
+$('video').addEventListener('click', () => {
+  if (recording) recording.abort();
+  else if (ready()) chooseFormat(true);
+});
+$('noVideo').addEventListener('click', () => chooseFormat(false));
+$('formats').addEventListener('keydown', e => { if (e.key === 'Escape') chooseFormat(false); });
+for (const button of $('formats').querySelectorAll('[data-format]')) {
+  button.addEventListener('click', () => {
+    if (!ready()) return;
+    localStorage.setItem('videoFormat', button.dataset.format);
+    chooseFormat(false);
+    makeVideo(button.dataset.format);
+  });
+}
+
+async function makeVideo(format) {
   recording = new AbortController();
   if (playing) timeChanged();
   lockForVideo(true);
@@ -456,6 +479,7 @@ $('video').addEventListener('click', async () => {
   let message = '';
   try {
     const { blob, extension } = await recordOrbit(pano, {
+      format,
       title: place,
       subtitle: `${Math.round(pano.ground)} m ü. M.${pano.sun ? ` · Licht vom ${date}.${month}.${year}, ${$('timeOut').textContent} Uhr` : ''}`,
       credits: $('credits').querySelector(':scope > span').textContent.trim() + (pano.cloudStage.stage.enabled ? ' · Wolken: nach Open-Meteo' : ''),
@@ -466,7 +490,7 @@ $('video').addEventListener('click', async () => {
           + (done > 0.03 ? ` · noch ${left > 90 ? `${Math.round(left / 60)} Minuten` : `${Math.ceil(left / 10) * 10} Sekunden`}` : '');
       },
     });
-    save(blob, `SwissPeak ${place.replace(/[\\/:*?"<>|]/g, '-')}.${extension}`);
+    save(blob, `SwissPeak ${place.replace(/[\\/:*?"<>|]/g, '-')}${format === 'tall' ? ' Hochformat' : ''}.${extension}`);
     message = `Video gespeichert (${Math.round(blob.size / 1e6)} MB), siehe Downloads.`;
   } catch (err) {
     if (err.name !== 'AbortError') {
@@ -478,7 +502,7 @@ $('video').addEventListener('click', async () => {
   lockForVideo(false);
   $('status').textContent = message;
   if (message) setTimeout(() => { if ($('status').textContent === message) $('status').textContent = ''; }, 8000);
-});
+}
 addEventListener('beforeunload', e => { if (recording) e.preventDefault(); });
 
 // --- Platz fürs Bild ---

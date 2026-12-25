@@ -27,7 +27,8 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #status:empty, #detail:empty { display: none; }
 #controls { padding: 6px 12px; }
 #settings { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding-bottom: 6px; }
-#actions { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+#actions, #formats { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+#actions[hidden], #formats[hidden] { display: none; }
 .folded #settings, .folded #sunInfo, .folded #cloudInfo { display: none; }
 #controls input[type=range] { width: 110px; vertical-align: middle; }
 #controls fieldset { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0; padding: 0; border: 0; }
@@ -90,8 +91,8 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   #settings { gap: 2px 12px; }
   #controls input[type=range] { width: 70px; }
   #controls #time { width: 110px; }
-  #controls #actions { gap: 4px; }
-  #controls #actions button { min-height: 38px; min-width: 0; padding: 2px 6px; font-size: 12.5px; }
+  #controls :is(#actions, #formats) { gap: 4px; }
+  #controls :is(#actions, #formats) button { min-height: 38px; min-width: 0; padding: 2px 6px; font-size: 12.5px; }
   #credits { font-size: 9.5px; line-height: 1.25; }
   #credits img { height: 12px; }
 }
