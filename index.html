@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SwissPeak</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 27 12 8l6 10 4-6 8 15z' fill='%23c8102e'/></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="mapPane" aria-label="Karte">
+  <div id="map"></div>
+  <form id="search" role="search">
+    <input id="q" type="search" placeholder="Gipfel oder Ort suchen" aria-label="Gipfel oder Ort suchen" autocomplete="off">
+    <ul id="results" hidden></ul>
+  </form>
+  <label id="snapBox"><input id="snap" type="checkbox" checked> Auf nahen Gipfel springen</label>
+</section>
+<section id="weather" aria-label="Wetter">
+  <details id="weatherBox" open>
+    <summary><strong>Wetter</strong> <span id="weatherShort"></span></summary>
+    <p id="measured"></p>
+    <p id="selected"></p>
+    <div id="days" role="group" aria-label="Tag wählen"></div>
+    <div id="hours" role="group" aria-label="Stunde wählen"></div>
+    <p id="weatherNote"></p>
+    <p id="weatherSource">Messwerte: <a href="https://www.meteoschweiz.admin.ch/" target="_blank" rel="noopener">MeteoSchweiz</a> · Prognose: MeteoSchweiz ICON und weitere Modelle über <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)</p>
+  </details>
+</section>
+<section id="viewPane" aria-label="Panorama">
+  <div id="globe"></div>
+  <canvas id="overlay" tabindex="0" aria-label="Panorama: ziehen zum Umschauen, Mausrad zum Zoomen"></canvas>
+  <div id="status" role="status"></div>
+  <div id="bottom">
+  <div id="info"><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span></div>
+  <div id="controls">
+    <div id="settings">
+      <label><input id="names" type="checkbox" checked> Gipfelnamen</label>
+      <label><input id="photo" type="checkbox" checked> Luftbild</label>
+      <label><input id="clouds" type="checkbox" checked> Wolken</label>
+      <label>Höhe über Boden <input id="eye" type="range" min="2" max="300" value="2"> <output id="eyeOut">2 m</output></label>
+      <label>Bild <select id="quality">
+        <option value="auto">automatisch</option>
+        <option value="sharp">scharf</option>
+        <option value="smooth">flüssig</option>
+      </select></label>
+      <fieldset id="sunControls">
+        <label><input id="sun" type="checkbox" checked> Sonne</label>
+        <input id="day" type="date" aria-label="Datum">
+        <label><input id="time" type="range" min="0" max="1435" step="5" aria-label="Uhrzeit (Schweiz)"> <output id="timeOut"></output></label>
+        <button id="now" type="button">Jetzt</button>
+      </fieldset>
+    </div>
+    <div id="actions">
+      <button id="play" type="button">▶ Tagesablauf</button>
+      <button id="drone" type="button">Drohnenflug</button>
+      <button id="video" type="button" title="Eine Runde um den Gipfel als Videodatei speichern" hidden>Video</button>
+      <button id="full" type="button">Vollbild</button>
+      <button id="fold" type="button" aria-controls="settings" aria-expanded="true">Weniger</button>
+    </div>
+  </div>
+  <div id="credits"></div>
+  </div>
+</section>
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

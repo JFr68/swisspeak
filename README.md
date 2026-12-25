@@ -1,0 +1,52 @@
+# SwissPeak
+
+Punkt auf der Landeskarte wählen und das Panorama von dort aus sehen.
+
+**Starten:** Doppelklick auf `start.bat` (braucht Python), dann öffnet sich http://localhost:8137/.
+
+**Am Handy:** Doppelklick auf `start-wlan.bat` und die angezeigte Adresse am Handy öffnen (gleiches WLAN, der PC muss laufen).
+
+Eine Internetverbindung ist nötig, weil Karten, Gelände und Bibliotheken online geladen werden.
+
+## Aufbau
+- `js/app.js`: Karte, Suche, Ablauf
+- `js/panorama.js`: 3D-Ansicht, Steuerung, Beschriftung
+- `js/terrain.js`: swisstopo-Gelände, ausserhalb der Abdeckung weltweites Höhenmodell
+- `js/peaks.js`: Gipfel und Sichtbarkeitsberechnung
+- `js/sun.js`: Sonnenstand, Tagesbahn und Sonnenzeiten hinter dem Berghorizont
+- `js/shadow.js`, `js/shadowWorker.js`: Schattenwurf der Berge, gerechnet im Hintergrund
+- `js/weather.js`: Messwerte und Prognose
+- `js/clouds.js`: Wolken und Nebel im Panorama
+- `js/drone.js`: Flugbahn der Drohne
+- `js/recorder.js`: Flug als Video speichern (Mediabunny, MPL-2.0)
+- `js/dem.js`: Höhenkacheln laden
+- `data/peaks.json`: Gipfel aus OpenStreetMap, erneuern mit `python tools/build_peaks.py`
+- `tools/serve_wlan.py`: Server fürs Heimnetz
+
+## Datenquellen
+swisstopo (Landeskarte, SWISSIMAGE, Gelände, Suche), Tilezen/Mapzen Terrain Tiles auf AWS,
+Sentinel-2 cloudless 2016 von EOX (CC BY 4.0), OpenStreetMap (ODbL),
+MeteoSchweiz (Messwerte), Open-Meteo (Prognose, CC BY 4.0, gratis nur für nicht kommerzielle Nutzung). Die Quellenangaben in der App müssen sichtbar bleiben.
+
+## Wolken: was das Bild zeigt
+Bewölkung je Höhenstufe aus Open-Meteo (`best_match`) für 3 × 3 Punkte im Abstand von 35 km, dazwischen interpoliert.
+Höhe und Menge folgen der Prognose, Form und genaue Lage der einzelnen Wolken sind erfunden. Regen, Schnee und Nebel trüben die Sicht mit geschätzten Werten.
+
+## Bildqualität
+Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Geländefeinheit, Wolken und Abstand der Schattenrechnungen.
+Unter «Bild» wählbar. «automatisch» beginnt am PC mit der besten Stufe, am Handy mit der zweiten, und geht dort bei weniger als 25 Bildern pro Sekunde herunter.
+
+## Video
+«Video» speichert eine Runde um den Gipfel (Full HD, 36 Sekunden, 30 Bilder pro Sekunde). Jedes Bild wird einzeln gerechnet und wartet auf das Gelände.
+Browser geben den Videoencoder nur auf `localhost` oder über https frei, darum fehlt der Knopf beim Zugriff übers Heimnetz.
+
+## Online stellen (Cloudflare Pages)
+Adresse: https://swisspeak.pages.dev (Projekt `swisspeak`)
+
+`upload-packen.bat` legt die nötigen Dateien in `upload` und öffnet den Ordner. Nach jeder Änderung neu packen.
+- Erstes Mal: Cloudflare-Dashboard, «Workers & Pages», «Create application», «Get started» (Pages), «Drag and drop your files», Namen eingeben, Ordner `upload` hineinziehen, «Deploy site».
+- Aktualisieren: Projekt öffnen, «Create a new deployment», «Production», Ordner `upload` hineinziehen.
+
+## Online stellen (GitHub Pages)
+Einmalig im GitHub-Projekt unter «Settings», «Pages»: «Deploy from a branch», Branch `main`, Ordner `/ (root)`.
+Danach geht jeder Push auf `main` von selbst online, `upload-packen.bat` braucht es dafür nicht.
