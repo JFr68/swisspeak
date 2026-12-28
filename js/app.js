@@ -18,7 +18,10 @@ const wmts = (layer, max) => L.tileLayer(
   { maxZoom: max, attribution: '© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>' });
 const map = L.map('map', { zoomControl: true }).setView([46.8, 8.2], 8);
 const base = wmts('ch.swisstopo.pixelkarte-farbe', 18).addTo(map);
-L.control.layers({ Landeskarte: base, Luftbild: wmts('ch.swisstopo.swissimage', 18) }, null, { position: 'bottomright' }).addTo(map);
+const mapLayers = { Landeskarte: base, Luftbild: wmts('ch.swisstopo.swissimage', 18) };
+L.control.layers(mapLayers, null, { position: 'bottomright' }).addTo(map);
+if (localStorage.getItem('map') === 'Luftbild') map.removeLayer(base).addLayer(mapLayers.Luftbild);
+map.on('baselayerchange', e => localStorage.setItem('map', e.name));
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
 const marker = L.marker([0, 0], {
   interactive: false,
@@ -396,6 +399,13 @@ $('search').addEventListener('submit', async e => {
 $('search').addEventListener('keydown', e => { if (e.key === 'Escape') $('results').hidden = true; });
 
 // --- Bedienelemente ---
+// Schalter bleiben auf diesem Gerät gespeichert. Datum, Uhrzeit und Höhe über Boden beginnen immer neu.
+for (const id of ['names', 'photo', 'clouds', 'sun', 'snap']) {
+  const saved = localStorage.getItem(id);
+  if (saved !== null) $(id).checked = saved === 'true';
+  $(id).addEventListener('change', e => localStorage.setItem(id, e.target.checked));
+}
+pano.setShowNames($('names').checked);
 $('quality').value = localStorage.getItem('quality') ?? 'auto';
 if ($('quality').value !== 'auto') pano.setQuality($('quality').value);
 $('quality').addEventListener('change', e => {

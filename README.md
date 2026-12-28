@@ -44,6 +44,9 @@ Höhe und Menge folgen der Prognose, Form und genaue Lage der einzelnen Wolken s
 Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit vier Symbolen die Bedienelemente. «Sonne», «Video» und «Ansicht» öffnen je ein Blatt (`data-sheet` an `#viewPane`), «Drohne» startet und landet.
 Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus und wieder ein. Die Quellenangaben bleiben dabei immer sichtbar.
 
+## Gespeicherte Einstellungen
+Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», Kartenart, Bildqualität und Videoformat.
+
 ## Bildqualität
 Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Geländefeinheit, Wolken und Abstand der Schattenrechnungen.
 Unter «Bild» wählbar. «automatisch» beginnt am PC mit der besten Stufe, am Handy mit der zweiten, und geht dort bei weniger als 25 Bildern pro Sekunde herunter.
