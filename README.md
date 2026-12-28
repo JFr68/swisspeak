@@ -40,6 +40,10 @@ MeteoSchweiz (Messwerte), Open-Meteo (Prognose, CC BY 4.0, gratis nur für nicht
 Bewölkung je Höhenstufe aus Open-Meteo (`best_match`) für 3 × 3 Punkte im Abstand von 35 km, dazwischen interpoliert.
 Höhe und Menge folgen der Prognose, Form und genaue Lage der einzelnen Wolken sind erfunden. Regen, Schnee und Nebel trüben die Sicht mit geschätzten Werten.
 
+## Bedienung am Handy
+Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit vier Symbolen die Bedienelemente. «Sonne», «Video» und «Ansicht» öffnen je ein Blatt (`data-sheet` an `#viewPane`), «Drohne» startet und landet.
+Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus und wieder ein. Die Quellenangaben bleiben dabei immer sichtbar.
+
 ## Bildqualität
 Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Geländefeinheit, Wolken und Abstand der Schattenrechnungen.
 Unter «Bild» wählbar. «automatisch» beginnt am PC mit der besten Stufe, am Handy mit der zweiten, und geht dort bei weniger als 25 Bildern pro Sekunde herunter.

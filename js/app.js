@@ -423,14 +423,15 @@ $('drone').addEventListener('click', async () => {
 pano.onDrone = flying => {
   $('drone').textContent = flying ? 'Landen' : 'Drohnenflug';
   $('eye').disabled = flying;
-  if (flying && small.matches) fold(true); // freie Sicht
+  $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
   if (flying) droneDot.addTo(map);
   else droneDot.remove();
 };
 
 // --- Video ---
 let recording = null; // AbortController, solange ein Video entsteht
-$('video').hidden = !canRecord;
+const videoTab = document.querySelector('#tabs [data-sheet=video]');
+$('video').hidden = videoTab.hidden = !canRecord;
 
 function save(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -450,13 +451,25 @@ const ready = () => current && !$('status').textContent.endsWith('…'); // sons
 function chooseFormat(on) {
   $('actions').hidden = on;
   $('formats').hidden = !on;
+  if (small.matches) showSheet(on ? 'video' : '');
   if (on) $('formats').querySelector(`[data-format=${localStorage.getItem('videoFormat') === 'tall' ? 'tall' : 'wide'}]`).focus();
   else $('video').focus();
 }
 
+// Lädt der Standort noch, wird der Wunsch gemerkt; ein zweites Antippen nimmt ihn zurück
+let videoWanted = false;
+function wantVideo(on) {
+  videoWanted = on;
+  $('video').textContent = videoTab.lastChild.textContent = on ? 'Video wartet' : 'Video';
+}
+new MutationObserver(() => {
+  if (videoWanted && ready()) { wantVideo(false); chooseFormat(true); }
+}).observe($('status'), { childList: true });
+
 $('video').addEventListener('click', () => {
   if (recording) recording.abort();
   else if (ready()) chooseFormat(true);
+  else wantVideo(!videoWanted);
 });
 $('noVideo').addEventListener('click', () => chooseFormat(false));
 $('formats').addEventListener('keydown', e => { if (e.key === 'Escape') chooseFormat(false); });
@@ -516,21 +529,52 @@ function fold(folded) {
   $('fold').textContent = folded ? 'Mehr' : 'Weniger';
   $('fold').setAttribute('aria-expanded', !folded);
 }
-function widen(wide) {
-  document.body.classList.toggle('wide', wide);
-  $('full').textContent = wide ? 'Karte' : 'Vollbild';
+// Am Handy zeigt die Leiste je Thema ein Blatt: 'sun', 'video', 'view' oder '' für keines
+function showSheet(name) {
+  if (name !== 'video' && !$('formats').hidden) {
+    $('formats').hidden = true;
+    $('actions').hidden = false;
+  }
+  $('viewPane').dataset.sheet = name;
+  for (const tab of document.querySelectorAll('#tabs [data-sheet]')) tab.setAttribute('aria-expanded', tab.dataset.sheet === name);
 }
+const widen = wide => document.body.classList.toggle('wide', wide);
 function fitScreen() {
   widen(false);
+  showSheet('');
   fold(small.matches);
+  // Am Handy ist auf der Karte kein Platz dafür
+  if (small.matches) $('viewControls').insertBefore($('snapBox'), $('eye').parentElement);
+  else $('mapPane').append($('snapBox'));
   if (small.matches) $('weatherBox').open = false;
 }
 fitScreen();
 small.addEventListener('change', fitScreen);
 $('fold').addEventListener('click', () => fold(!$('viewPane').classList.contains('folded')));
+$('tabs').addEventListener('click', e => {
+  const tab = e.target.closest('button'), name = tab?.dataset.sheet;
+  if (!tab) return;
+  if ($('viewPane').dataset.sheet === name) showSheet('');
+  else if (name === 'video') $('video').click();
+  else showSheet(name ?? '');
+  if (tab === $('tabDrone')) $('drone').click();
+});
+// Am Handy: Antippen des Panoramas schliesst das Blatt, sonst blendet es Karte und Bedienung aus und wieder ein
+let tap = null;
+$('overlay').addEventListener('pointerdown', e => { tap = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
+$('overlay').addEventListener('pointerup', e => {
+  if (!tap || !small.matches || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10 || e.timeStamp - tap.time > 350) return;
+  if ($('viewPane').dataset.sheet) { showSheet(''); return; }
+  const wide = !document.body.classList.contains('wide');
+  widen(wide);
+  if (wide && !$('status').textContent) {
+    const hint = 'Antippen holt die Bedienung zurück';
+    $('status').textContent = hint;
+    setTimeout(() => { if ($('status').textContent === hint) $('status').textContent = ''; }, 2500);
+  }
+});
 $('full').addEventListener('click', () => {
-  if (small.matches) widen(!document.body.classList.contains('wide'));
-  else if (document.fullscreenElement) document.exitFullscreen();
+  if (document.fullscreenElement) document.exitFullscreen();
   else $('viewPane').requestFullscreen();
 });
 

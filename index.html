@@ -41,6 +41,7 @@
   <div id="info"><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span></div>
   <div id="controls">
     <div id="settings">
+      <div id="viewControls">
       <label><input id="names" type="checkbox" checked> Gipfelnamen</label>
       <label><input id="photo" type="checkbox" checked> Luftbild</label>
       <label><input id="clouds" type="checkbox" checked> Wolken</label>
@@ -50,6 +51,7 @@
         <option value="sharp">scharf</option>
         <option value="smooth">flüssig</option>
       </select></label>
+      </div>
       <fieldset id="sunControls">
         <label><input id="sun" type="checkbox" checked> Sonne</label>
         <input id="day" type="date" aria-label="Datum">
@@ -69,6 +71,13 @@
       <button type="button" data-format="tall">Hochformat 9:16</button>
       <button id="noVideo" type="button">Zurück</button>
     </div>
+    <!-- Nur am Handy: ein Blatt je Thema statt aller Bedienelemente auf einmal -->
+    <nav id="tabs" aria-label="Bedienung">
+      <button type="button" data-sheet="sun" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>Sonne</button>
+      <button type="button" id="tabDrone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 10h5v4h-5zM9.5 10 6 7M14.5 10 18 7M9.5 14 6 17M14.5 14l3.5 3M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg><span>Drohne</span></button>
+      <button type="button" data-sheet="video" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h12v11H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span>Video</span></button>
+      <button type="button" data-sheet="view" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg>Ansicht</button>
+    </nav>
   </div>
   <div id="credits"></div>
   </div>
