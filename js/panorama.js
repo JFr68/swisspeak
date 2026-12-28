@@ -23,6 +23,7 @@ const QUALITY = [
   { pixels: 1, msaa: 1, detail: 2.6, shadowPause: 300, clouds: { scale: 0.3, step: 2, blur: 5 } },
   { pixels: 0.75, msaa: 1, detail: 3.2, shadowPause: 500, clouds: { scale: 0.3, step: 2.6, blur: 5 } },
 ];
+const AHEAD = 12; // Grad, die eine Videoaufnahme beim Laden vorausschaut
 const SLOW_FRAME = 40; // ms; darüber geht die Automatik eine Stufe herunter
 // Gibt dem Browser Zeit zum Laden. setTimeout wäre in verdeckten Fenstern auf einmal je Sekunde gebremst.
 const breathe = () => new Promise(resolve => {
@@ -30,6 +31,11 @@ const breathe = () => new Promise(resolve => {
   port1.onmessage = () => { port1.close(); resolve(); };
   port2.postMessage(0);
 });
+/** Wartet ms Millisekunden, auch in verdeckten Fenstern. */
+async function pause(ms) {
+  if (!document.hidden) return new Promise(resolve => setTimeout(resolve, ms));
+  for (const end = performance.now() + ms; performance.now() < end;) await breathe();
+}
 const PHONE = matchMedia('(pointer: coarse)').matches;
 
 export class Panorama {
@@ -52,6 +58,7 @@ export class Panorama {
     this.onViewChange = () => {};
 
     this.videoTime = null; // ms im Video, solange eines entsteht
+    this.draft = false; // Videobild wartet noch auf Gelände
     this.container = container;
 
     this.widget = new Cesium.CesiumWidget(container, {
@@ -116,6 +123,9 @@ export class Panorama {
     this.auto = mode === 'auto' && PHONE;
     this._useLevel(mode === 'smooth' ? 2 : mode === 'auto' && PHONE ? 1 : 0);
   }
+
+  /** Ob ein Video schnell statt in bester Qualität entstehen soll: am Handy und bei «flüssig». */
+  get fastVideo() { return this.auto || this.level > 0; }
 
   _useLevel(level) {
     this.level = level;
@@ -193,11 +203,12 @@ export class Panorama {
    * Fliegt eine ganze Runde Bild für Bild und liefert je Bild die Zeichenflächen [Landschaft, Beschriftung].
    * Sie müssen sofort kopiert werden. Danach fliegt die Drohne normal weiter.
    */
-  async *orbitFrames({ width, height, scale, count, fps, signal }) {
+  async *orbitFrames({ width, height, scale, quality, count, fps, signal }) {
     if (!this.drone) await this.startDrone();
     const { drone, scene, widget, container, canvas, level, auto } = this;
     if (!drone) throw new Error('Drohne konnte nicht starten');
     signal.throwIfAborted();
+    const cache = scene.globe.tileCacheSize;
     const w = width / scale, h = height / scale; // scale bestimmt, wie gross die Beschriftung wirkt
     try {
       this.videoTime = 0;
@@ -212,7 +223,8 @@ export class Panorama {
           left: `${(pane.clientWidth - w * k) / 2}px`, top: `${(pane.clientHeight - h * k) / 2}px`,
         });
       }
-      this._useLevel(0);
+      this._useLevel(quality);
+      scene.globe.tileCacheSize = quality ? 400 : 1500; // Platz für aktuelles und vorausgeladenes Gelände
       this.auto = false;
       widget.resolutionScale = scale / window.devicePixelRatio;
       this.overlayScale = scale;
@@ -220,29 +232,54 @@ export class Panorama {
       widget.resize();
       this.view.fov = this._flightFov();
       const from = drone.angle;
+      const flyTo = angle => { drone.angle = angle; this._apply(); };
+      const draw = () => {
+        scene.requestRender();
+        scene.render(widget.clock.currentTime);
+        signal.throwIfAborted();
+        if (this.drone !== drone) throw new Error('Flug wurde beendet');
+        return scene.globe.tilesLoaded; // wahr, wenn für dieses Bild nichts gefehlt hat
+      };
+      // Entwürfe sieht niemand: Sie bringen Cesium dazu, Gelände zu laden, und lassen die aufwendigen Wolken weg
+      const draft = angle => {
+        this.cloudStage.draft = this.draft = true;
+        flyTo(angle);
+        const ready = draw();
+        this.cloudStage.draft = this.draft = false;
+        return ready;
+      };
       for (let i = 0; i < count; i++) {
         this.videoTime = i * 1000 / fps;
-        drone.angle = from + 360 * i / count;
-        this._apply();
+        const angle = from + 360 * i / count;
+        if (i % 8 === 0) await breathe(); // damit «Abbrechen» und die Anzeige reagieren
+        if (i % 2) draft(angle + AHEAD); // lädt schon, was bald ins Bild kommt
+        flyTo(angle);
         // Erst wenn alles Gelände für dieses Bild da ist; nach einer Weile auch so, falls eine Kachel fehlt
         const patience = performance.now() + (i ? 4000 : 30000);
-        for (let ready = false; ;) {
-          const before = ready;
-          scene.requestRender();
-          scene.render(widget.clock.currentTime);
-          signal.throwIfAborted();
-          if (this.drone !== drone) throw new Error('Flug wurde beendet');
-          ready = scene.globe.tilesLoaded;
-          if (ready && before || performance.now() > patience) break; // das zuletzt Geladene ist jetzt auch gezeichnet
-          await breathe();
+        if (!draw() || !i) {
+          let stuck = performance.now() + 1500;
+          do {
+            await pause(10);
+            if (performance.now() < stuck) draft(angle + AHEAD);
+            else if (stuck > 0) {
+              // Vielleicht verdrängen sich die beiden Gelände: mehr Platz, und dieses Bild allein fertig laden
+              scene.globe.tileCacheSize = Math.min(2000, scene.globe.tileCacheSize + 200);
+              stuck = 0;
+            }
+          } while (!draft(angle) && performance.now() < patience);
+          flyTo(angle);
+          draw();
         }
+        // Ab hier keine Pause mehr: Der Browser leert die Zeichenfläche, sobald er sie angezeigt hat
         yield [scene.canvas, canvas];
       }
       drone.angle = from;
     } finally {
+      this.cloudStage.draft = this.draft = false;
       this.videoTime = null;
       for (const p of this.labels) p.checked = undefined;
       for (const el of [container, canvas]) el.removeAttribute('style');
+      scene.globe.tileCacheSize = cache;
       this._useLevel(level);
       this.auto = auto;
       this._resize();
@@ -420,7 +457,7 @@ export class Panorama {
       orientation: { heading: view.heading * RAD, pitch: view.pitch * RAD, roll: 0 },
     });
     scene.requestRender();
-    this.onViewChange();
+    if (!this.draft) this.onViewChange();
   }
 
   _resize() {
@@ -489,6 +526,7 @@ export class Panorama {
   }
 
   _drawOverlay() {
+    if (this.draft) return;
     const ctx = this.canvas.getContext('2d');
     const dpr = this.overlayScale;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

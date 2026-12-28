@@ -472,6 +472,8 @@ for (const button of $('formats').querySelectorAll('[data-format]')) {
 async function makeVideo(format) {
   recording = new AbortController();
   if (playing) timeChanged();
+  // Geht der Bildschirm aus, steht die Aufnahme still
+  const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   lockForVideo(true);
   $('status').textContent = 'Video wird vorbereitet …';
   const place = current.name ?? 'Gewählter Punkt', [year, month, date] = $('day').value.split('-').map(Number);
@@ -499,6 +501,7 @@ async function makeVideo(format) {
     }
   }
   recording = null;
+  awake?.release();
   lockForVideo(false);
   $('status').textContent = message;
   if (message) setTimeout(() => { if ($('status').textContent === message) $('status').textContent = ''; }, 8000);

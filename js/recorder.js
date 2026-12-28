@@ -1,8 +1,10 @@
 // Speichert eine Runde der Drohne als Video. Jedes Bild wird einzeln gerechnet, nicht vom Bildschirm abgefilmt:
 // Das Video läuft darum gleichmässig, auch wenn der Computer länger braucht.
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
-const FPS = 30, SECONDS = 36, BITRATE = 12e6;
-// scale: Grösse der Gipfelnamen; text: Schriftgrössen für Titel, Untertitel und Quellen.
+// size: Anteil von Full HD, quality: Stufe in QUALITY (panorama.js)
+const FULL = { size: 1, fps: 30, seconds: 36, bitrate: 12e6, quality: 0 };
+const FAST = { size: 2 / 3, fps: 24, seconds: 24, bitrate: 6e6, quality: 2 }; // rund fünfmal weniger Bildpunkte
+// Masse für Full HD. scale: Grösse der Gipfelnamen; text: Schriftgrössen für Titel, Untertitel und Quellen.
 // Das Hochformat wird auf dem Handy viel kleiner angezeigt, darum dort alles grösser.
 const FORMATS = {
   wide: { width: 1920, height: 1080, scale: 1.5, text: [46, 26, 18] },
@@ -18,9 +20,11 @@ export const canRecord = 'VideoEncoder' in window;
  * onProgress erhält den Anteil 0 bis 1. Liefert { blob, extension }.
  */
 export async function recordOrbit(pano, { format, title, subtitle, credits, onProgress, signal }) {
-  const { width, height, scale, text } = FORMATS[format];
+  const { size: k, fps, seconds, bitrate, quality } = pano.fastVideo ? FAST : FULL;
+  const { scale, text, ...full } = FORMATS[format];
+  const width = full.width * k, height = full.height * k, count = seconds * fps;
   const media = await import(LIBRARY);
-  const size = { width, height, bitrate: BITRATE };
+  const size = { width, height, bitrate };
   const codec = await media.getFirstEncodableVideoCodec(['avc', 'vp9', 'vp8'], size);
   if (!codec) throw new Error('Kein Videoformat verfügbar');
   signal.throwIfAborted();
@@ -32,16 +36,18 @@ export async function recordOrbit(pano, { format, title, subtitle, credits, onPr
     format: mp4 ? new media.Mp4OutputFormat() : new media.WebMOutputFormat(),
     target: new media.BufferTarget(),
   });
-  const source = new media.CanvasSource(canvas, { codec, bitrate: BITRATE });
-  output.addVideoTrack(source, { frameRate: FPS });
+  const source = new media.CanvasSource(canvas, { codec, bitrate });
+  output.addVideoTrack(source, { frameRate: fps });
   try {
     await output.start();
     let i = 0;
-    for await (const layers of pano.orbitFrames({ width, height, scale, count: SECONDS * FPS, fps: FPS, signal })) {
+    for await (const layers of pano.orbitFrames({ width, height, scale: scale * k, quality, count, fps, signal })) {
       for (const layer of layers) ctx.drawImage(layer, 0, 0, width, height);
-      drawCaption(ctx, text, title, subtitle, credits);
-      await source.add(i / FPS, 1 / FPS);
-      onProgress(++i / (SECONDS * FPS));
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      drawCaption(ctx, full, text, title, subtitle, credits);
+      ctx.resetTransform();
+      await source.add(i / fps, 1 / fps);
+      onProgress(++i / count);
     }
     await output.finalize();
   } catch (err) {
@@ -51,8 +57,8 @@ export async function recordOrbit(pano, { format, title, subtitle, credits, onPr
   return { blob: new Blob([output.target.buffer], { type: mp4 ? 'video/mp4' : 'video/webm' }), extension: mp4 ? 'mp4' : 'webm' };
 }
 
-function drawCaption(ctx, [large, medium, small], title, subtitle, credits) {
-  const { width, height } = ctx.canvas, room = width - 72;
+function drawCaption(ctx, { width, height }, [large, medium, small], title, subtitle, credits) {
+  const room = width - 72;
   const text = (string, y) => {
     ctx.strokeText(string, 36, y, room);
     ctx.fillText(string, 36, y, room);

@@ -275,13 +275,15 @@ export function createCloudStage(scene, values) {
   });
   let cloudMap = texture(map);
   const noiseMap = texture(noiseCanvas());
-  let coarse = 1, stage = null;
-  const uniforms = { cloudMap: () => cloudMap, noiseMap: () => noiseMap, coarse: () => coarse };
+  let coarse = 1, draft = false, stage = null;
+  const uniforms = { cloudMap: () => cloudMap, noiseMap: () => noiseMap, coarse: () => (draft ? 1e6 : coarse) };
   for (const name of ['eyeToLocal', 'sunDir', 'sunColor', 'skyColor', 'drift', 'rainHaze', 'groundFog']) {
     uniforms[name] = () => values[name];
   }
   return {
     get stage() { return stage; },
+    /** Entwurf: Wolken in einem einzigen Schritt, für Bilder, die niemand sieht. */
+    set draft(on) { draft = on; },
     setMap(canvas) {
       cloudMap.destroy();
       cloudMap = texture(canvas);
