@@ -118,10 +118,23 @@ export function extended(route, next) {
     { d: gap(line[0], add.at(-1)), line: [...add, ...line] }, { d: gap(line[0], back.at(-1)), line: [...back, ...line] },
   ].sort((a, b) => a.d - b.d);
   if (best.d > 60) return null;
-  return { ids: [...route.ids, ...next.ids], kind: 'path', name: 'Eigene Route', info: '', credit: route.credit === next.credit ? route.credit : `${route.credit}, ${next.credit}`, line: best.line, length: lengthOf(best.line) };
+  return { key: undefined, ids: [...route.ids, ...next.ids], kind: 'path', name: 'Eigene Route', info: '', credit: route.credit === next.credit ? route.credit : `${route.credit}, ${next.credit}`, line: best.line, length: lengthOf(best.line) };
 }
 
-export const reversed = route => ({ ...route, line: [...route.line].reverse() });
+/** Kennung samt Richtung; gemerkte Routen behalten ihre, obwohl die Linie vereinfacht ist. */
+export const routeKey = ({ key, line, length }) => key ?? [line[0], line.at(-1), Math.round(length)].join('|');
+
+/** Platzsparende Form zum Speichern: Punkte, die weniger als rund 3 m ausmachen, fallen weg. */
+export function packRoute(route) {
+  const { kind, name, short, info, credit, link, ids, line, length } = route, squeeze = Math.cos(line[0][0] * Math.PI / 180);
+  const points = window.L.LineUtil.simplify(line.map(([lat, lon]) => ({ x: lon * squeeze, y: lat, lat, lon })), 0.00003);
+  return { key: routeKey(route), kind, name, short, info, credit, link, ids, length: Math.round(length), line: points.map(p => [+p.lat.toFixed(5), +p.lon.toFixed(5)]) };
+}
+
+export function reversed(route) {
+  const [from, to, length] = routeKey(route).split('|');
+  return { ...route, key: [to, from, length].join('|'), line: [...route.line].reverse() };
+}
 
 /** Himmelsrichtung vom Anfang der Route zu einem Punkt einige hundert Meter weiter. */
 export function startHeading({ line }) {

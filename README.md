@@ -60,6 +60,7 @@ Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus
 Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», eingeschaltete Touren, Kartenart, Bildqualität, Videoformat und Lieblingsorte.
 
 Lieblingsorte (`favourites`): Der Stern neben dem Ortsnamen merkt den Standort samt Blickrichtung, die Liste öffnet der Knopf neben dem Suchfeld. Gespeichert ist `spot`, der gewählte Punkt vor dem Verschieben auf den höchsten Punkt des Geländes.
+Ist eine Route gewählt, merkt der Stern die Route: Verlauf (auf rund 3 m vereinfacht), Richtung und Angaben stehen unter `route` in derselben Liste.
 
 ## Bildqualität
 Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Geländefeinheit, Wolken und Abstand der Schattenrechnungen.

@@ -5,7 +5,7 @@ import { cloudsAt, describeClouds, loadClouds } from './clouds.js';
 import { loadShadowGrids } from './shadow.js';
 import { describe, direction, loadForecast, loadMeasurement } from './weather.js';
 import { Panorama } from './panorama.js';
-import { extended, findRoutes, loadRoute, reversed, startHeading } from './routes.js';
+import { extended, findRoutes, loadRoute, packRoute, reversed, routeKey, startHeading } from './routes.js';
 import { createTourMapLayers, routeColor, TOURS } from './tours.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
@@ -58,7 +58,7 @@ function showInfo() {
   const { pose, drone } = pano;
   if (pose && drone.route) {
     const km = m => (m / 1000).toFixed(1);
-    $('detail').textContent = `Drohne auf ${Math.round(pose.altitude / 10) * 10} m ü. M. · Kilometer ${km(drone.at)} von ${km(drone.length)}`;
+    $('detail').textContent = `Drohne auf ${Math.round(pose.altitude / 10) * 10} m ü. M. · Kilometer ${km(drone.at / drone.length * pano.route.length)} von ${km(pano.route.length)}`;
     return;
   }
   $('detail').textContent = pose
@@ -134,6 +134,7 @@ const routeLine = L.layerGroup([
 function setRoute(route) {
   if (route === pano.route) return;
   pano.setRoute(route);
+  showStar();
   $('routeBar').hidden = !route;
   if (!route) { routeLine.remove(); return; }
   routeLine.eachLayer(line => line.setLatLngs(route.line));
@@ -147,6 +148,11 @@ function openRoute(route) {
   setRoute(route);
   const [lat, lon] = route.line[0];
   goTo({ lat, lon, name: route.name }, { heading: startHeading(route), keepRoute: true });
+}
+/** Wie openRoute, dazu die ganze Route auf der Karte zeigen. */
+function showRoute(route) {
+  openRoute(route);
+  map.fitBounds(L.latLngBounds(route.line), { paddingTopLeft: [20, 60], paddingBottomRight: [20, 20], maxZoom: 15 });
 }
 
 /** Beim Tippen auf die Karte: Routen an dieser Stelle zur Wahl anbieten, sonst stand() ausführen. */
@@ -182,8 +188,7 @@ async function offerRoutes(latlng, stand) {
         $('status').textContent = 'Dieser Abschnitt schliesst nicht an die Enden der Route an.';
         return;
       }
-      openRoute(route);
-      map.fitBounds(L.latLngBounds(route.line), { paddingTopLeft: [20, 60], paddingBottomRight: [20, 20], maxZoom: 15 });
+      showRoute(route);
     } catch (err) {
       console.error(err);
       if (at === visit) $('status').textContent = 'Die Route konnte nicht geladen werden. Bitte erneut versuchen.';
@@ -213,29 +218,53 @@ function favourites() {
     return Array.isArray(list) ? list.filter(f => f && Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.name) : [];
   } catch { return []; }
 }
-const favouriteAt = ({ lat, lon }) => favourites().findIndex(f => Math.abs(f.lat - lat) < 2e-5 && Math.abs(f.lon - lon) < 2e-5);
+const favouriteAt = ({ lat, lon }) => favourites().findIndex(f => !f.route && Math.abs(f.lat - lat) < 2e-5 && Math.abs(f.lon - lon) < 2e-5);
 
-/** Merkt den Ort oder entfernt ihn wieder; true, wenn er nun gemerkt ist. */
+const savedAt = place => place.route ? favourites().findIndex(f => f.route?.key === place.route.key) : favouriteAt(place);
+
+/** Merkt Ort oder Route oder entfernt ihn wieder; true, wenn er nun gemerkt ist. */
 function toggleFavourite(place) {
-  const list = favourites(), at = favouriteAt(place);
+  const list = favourites(), at = savedAt(place);
   if (at < 0) list.push(place); else list.splice(at, 1);
-  localStorage.setItem('favourites', JSON.stringify(list));
+  try {
+    localStorage.setItem('favourites', JSON.stringify(list));
+  } catch (err) {
+    console.error(err);
+    $('status').textContent = 'Der Speicher des Browsers ist voll. Bitte zuerst andere Lieblingsorte entfernen.';
+    return at >= 0;
+  }
   showStar();
   return at < 0;
 }
 
-function markStar(button, on, name) {
+function markStar(button, on, name, what = 'Ort') {
   button.textContent = on ? '★' : '☆';
   button.setAttribute('aria-pressed', on);
-  button.title = on ? 'Aus den Lieblingsorten entfernen' : 'Als Lieblingsort merken';
+  button.title = on ? `${what} aus den Lieblingsorten entfernen` : `${what} als Liebling merken`;
   button.setAttribute('aria-label', `${name}: ${button.title}`);
 }
 function showStar() {
   if (!current) return;
   $('star').hidden = false;
-  markStar($('star'), favouriteAt(current.spot) >= 0, current.name ?? 'Gewählter Punkt');
+  const { route } = pano; // der Stern gilt der Route, solange eine gewählt ist
+  if (route) markStar($('star'), savedAt({ route: { key: routeKey(route) } }) >= 0, route.name, 'Route');
+  else markStar($('star'), favouriteAt(current.spot) >= 0, current.name ?? 'Gewählter Punkt');
+}
+/** Eintrag für die Liste; namenlose Wege heissen nach einem Gipfel in der Nähe. */
+function routeEntry(route) {
+  const packed = packRoute(route), [lat, lon] = route.line[0], [midLat, midLon] = route.line[route.line.length >> 1];
+  if (route.kind === 'path' && !/ bei /.test(route.name)) {
+    const near = peakNear({ lat: midLat, lon: midLon }, 3000);
+    if (near) packed.name = `${route.name} bei ${near.name}`;
+  }
+  return { lat, lon, name: packed.name, route: packed };
 }
 $('star').addEventListener('click', () => {
+  if (pano.route) {
+    toggleFavourite(routeEntry(pano.route));
+    if ($('places').getAttribute('aria-expanded') === 'true') showPlaces();
+    return;
+  }
   const { spot, name } = current, near = name ? null : peakNear(spot, 2000);
   toggleFavourite({
     ...spot,
@@ -253,23 +282,27 @@ function showPlaces() {
   const rows = favourites().sort((a, b) => a.name.localeCompare(b.name, 'de')).map(f => {
     const li = document.createElement('li'), open = document.createElement('button'), mark = document.createElement('button');
     open.type = mark.type = 'button';
-    open.textContent = `${f.name}, ${f.ele}\u00a0m`;
+    const { route } = f;
+    open.textContent = route ? f.name : `${f.name}, ${f.ele}\u00a0m`;
+    if (route) open.append(Object.assign(document.createElement('small'), { textContent: [route.info || 'Route', `${(route.length / 1000).toFixed(1)}\u00a0km`].join(' · ') }));
     open.onclick = () => {
       showResults(false);
       $('q').value = '';
+      if (route) { showRoute(route); return; }
       map.setView([f.lat, f.lon], 13);
       openFavourite(f);
     };
     // Bleibt nach dem Entfernen in der offenen Liste, damit ein Fehlgriff sich zurücknehmen lässt
     mark.className = 'mark';
-    markStar(mark, true, f.name);
-    mark.onclick = () => markStar(mark, toggleFavourite(f), f.name);
+    const what = route ? 'Route' : 'Ort';
+    markStar(mark, true, f.name, what);
+    mark.onclick = () => markStar(mark, toggleFavourite(f), f.name, what);
     li.append(open, mark);
     return li;
   });
   if (!rows.length) {
     const li = document.createElement('li'), p = document.createElement('p');
-    p.textContent = 'Noch keine Lieblingsorte. Mit dem Stern neben dem Ortsnamen merkst du dir den Standort.';
+    p.textContent = 'Noch keine Lieblingsorte. Mit dem Stern neben dem Namen merkst du dir den Standort oder die gewählte Route.';
     li.append(p);
     rows.push(li);
   }
