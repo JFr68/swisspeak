@@ -5,6 +5,7 @@ import { cloudsAt, describeClouds, loadClouds } from './clouds.js';
 import { loadShadowGrids } from './shadow.js';
 import { describe, direction, loadForecast, loadMeasurement } from './weather.js';
 import { Panorama } from './panorama.js';
+import { createTourMapLayers, TOURS } from './tours.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
 const L = window.L;
@@ -486,12 +487,26 @@ $('search').addEventListener('keydown', e => { if (e.key === 'Escape') showResul
 
 // --- Bedienelemente ---
 // Schalter bleiben auf diesem Gerät gespeichert. Datum, Uhrzeit und Höhe über Boden beginnen immer neu.
-for (const id of ['names', 'photo', 'clouds', 'sun', 'snap']) {
+for (const id of ['names', 'photo', 'clouds', 'sun', 'snap', ...TOURS.map(t => t.id)]) {
   const saved = localStorage.getItem(id);
   if (saved !== null) $(id).checked = saved === 'true';
   $(id).addEventListener('change', e => localStorage.setItem(id, e.target.checked));
 }
 pano.setShowNames($('names').checked);
+const tourMapLayers = createTourMapLayers(map, spot => goTo(spot));
+for (const { id } of TOURS) {
+  const show = () => {
+    pano.setTour(id, $(id).checked);
+    if ($(id).checked) tourMapLayers[id].addTo(map); else tourMapLayers[id].remove();
+  };
+  $(id).addEventListener('change', show);
+  show();
+}
+$('tourButton').addEventListener('click', () => {
+  const on = $('viewPane').classList.toggle('tours');
+  $('tourButton').setAttribute('aria-expanded', on);
+  if (on && $('viewPane').classList.contains('folded')) fold(false);
+});
 $('quality').value = localStorage.getItem('quality') ?? 'auto';
 if ($('quality').value !== 'auto') pano.setQuality($('quality').value);
 $('quality').addEventListener('change', e => {
@@ -625,7 +640,7 @@ function fold(folded) {
   $('fold').textContent = folded ? 'Mehr' : 'Weniger';
   $('fold').setAttribute('aria-expanded', !folded);
 }
-// Am Handy zeigt die Leiste je Thema ein Blatt: 'sun', 'video', 'view' oder '' für keines
+// Am Handy zeigt die Leiste je Thema ein Blatt: 'sun', 'tours', 'video', 'view' oder '' für keines
 function showSheet(name) {
   if (name !== 'video' && !$('formats').hidden) {
     $('formats').hidden = true;

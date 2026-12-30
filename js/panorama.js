@@ -5,6 +5,7 @@ import { clearness, cloudLight, createCloudStage, lightAt } from './clouds.js';
 import { Drone } from './drone.js';
 import { ShadowCaster, createShadowMaterial } from './shadow.js';
 import { clock, horizonAt } from './sun.js';
+import { createTourLayers, TOURS } from './tours.js';
 
 const Cesium = window.Cesium;
 const RAD = Math.PI / 180;
@@ -88,7 +89,11 @@ export class Panorama {
       rectangle: Cesium.Rectangle.fromDegrees(...SWISSIMAGE_EXTENT),
     }));
     this.photos = [0, 1].map(i => scene.imageryLayers.get(i));
-    credits.append(Object.assign(document.createElement('span'), { innerHTML: CREDITS }));
+    this.tours = createTourLayers(scene);
+    const sources = Object.assign(document.createElement('span'), { innerHTML: CREDITS });
+    this.tourCredits = document.createElement('span');
+    sources.append(this.tourCredits);
+    credits.append(sources);
     // Cesium füllt alle Textureinheiten mit Luftbildern und vergisst die des Materials: eine freihalten
     Cesium.ContextLimits._maximumTextureImageUnits -= 1;
     scene.globe.material = createShadowMaterial();
@@ -337,6 +342,13 @@ export class Panorama {
       scene.skyAtmosphere.brightnessShift = 0;
     }
     scene.requestRender();
+  }
+  /** Wege oder Touren (id aus tours.js) aufs Gelände zeichnen. */
+  setTour(id, on) {
+    this.tours[id].show = on;
+    const used = [...new Set(TOURS.filter(t => this.tours[t.id].show).map(t => t.credit))];
+    this.tourCredits.textContent = used.length ? ` · Touren: © ${used.join(', ')}` : '';
+    this.scene.requestRender();
   }
   /** Ohne Luftbild bleibt ein helles Relief, auf dem Licht und Schatten am klarsten sind. */
   setPhoto(on) {

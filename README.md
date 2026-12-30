@@ -19,6 +19,7 @@ Die veröffentlichte Seite am Handy öffnen (https nötig).
 - `js/panorama.js`: 3D-Ansicht, Steuerung, Beschriftung
 - `js/terrain.js`: swisstopo-Gelände, ausserhalb der Abdeckung weltweites Höhenmodell
 - `js/peaks.js`: Gipfel und Sichtbarkeitsberechnung
+- `js/tours.js`: Wanderwege, Skitouren, Klettern usw. für Karte und Panorama
 - `js/sun.js`: Sonnenstand, Tagesbahn und Sonnenzeiten hinter dem Berghorizont
 - `js/shadow.js`, `js/shadowWorker.js`: Schattenwurf der Berge, gerechnet im Hintergrund
 - `js/weather.js`: Messwerte und Prognose
@@ -27,6 +28,7 @@ Die veröffentlichte Seite am Handy öffnen (https nötig).
 - `js/recorder.js`: Flug als Video speichern (Mediabunny, MPL-2.0)
 - `js/dem.js`: Höhenkacheln laden
 - `data/peaks.json`: Gipfel aus OpenStreetMap, erneuern mit `python tools/build_peaks.py`
+- `data/climbing.json`: Klettergebiete und Klettersteige aus OpenStreetMap, erneuern mit `python tools/build_climbing.py`
 - `tools/serve_wlan.py`: Server fürs Heimnetz
 - `icons/icon.svg`: App-Symbol, nach Änderungen `python tools/build_icons.py` (braucht Microsoft Edge)
 - `manifest.webmanifest`: Angaben für den Startbildschirm
@@ -36,16 +38,20 @@ swisstopo (Landeskarte, SWISSIMAGE, Gelände, Suche), Tilezen/Mapzen Terrain Til
 Sentinel-2 cloudless 2016 von EOX (CC BY 4.0), OpenStreetMap (ODbL),
 MeteoSchweiz (Messwerte), Open-Meteo (Prognose, CC BY 4.0, gratis nur für nicht kommerzielle Nutzung). Die Quellenangaben in der App müssen sichtbar bleiben.
 
+## Wege und Touren
+Wanderwege, Skitouren, Schneeschuhrouten, Mountainbike und Hangneigung sind fertige Ebenen von geo.admin.ch (swisstopo, SAC, ASTRA/SchweizMobil), nur für die Schweiz und Grenzgebiete.
+Klettern kommt aus OpenStreetMap (Klettergebiete, Klettersteige, einzelne Routen) und ist nicht vollständig. Die Tourenbeschriebe des SAC-Tourenportals sind nicht frei nutzbar.
+
 ## Wolken: was das Bild zeigt
 Bewölkung je Höhenstufe aus Open-Meteo (`best_match`) für 3 × 3 Punkte im Abstand von 35 km, dazwischen interpoliert.
 Höhe und Menge folgen der Prognose, Form und genaue Lage der einzelnen Wolken sind erfunden. Regen, Schnee und Nebel trüben die Sicht mit geschätzten Werten.
 
 ## Bedienung am Handy
-Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit vier Symbolen die Bedienelemente. «Sonne», «Video» und «Ansicht» öffnen je ein Blatt (`data-sheet` an `#viewPane`), «Drohne» startet und landet.
+Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit fünf Symbolen die Bedienelemente. «Sonne», «Touren», «Video» und «Ansicht» öffnen je ein Blatt (`data-sheet` an `#viewPane`), «Drohne» startet und landet.
 Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus und wieder ein. Die Quellenangaben bleiben dabei immer sichtbar.
 
 ## Gespeicherte Einstellungen
-Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», Kartenart, Bildqualität, Videoformat und Lieblingsorte.
+Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», eingeschaltete Touren, Kartenart, Bildqualität, Videoformat und Lieblingsorte.
 
 Lieblingsorte (`favourites`): Der Stern neben dem Ortsnamen merkt den Standort samt Blickrichtung, die Liste öffnet der Knopf neben dem Suchfeld. Gespeichert ist `spot`, der gewählte Punkt vor dem Verschieben auf den höchsten Punkt des Geländes.
 
