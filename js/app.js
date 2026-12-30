@@ -73,10 +73,12 @@ const settled = id => new Promise(resolve => {
   }, 200);
 });
 
-async function goTo(pos, { snapRadius = 0 } = {}) {
+async function goTo(pos, { snapRadius = 0, heading } = {}) {
   const id = ++visit;
   const peak = snapRadius ? peakNear(pos, snapRadius) : null;
-  const target = peak ? { lat: peak.lat, lon: peak.lon, name: peak.name } : { ...pos };
+  // spot bleibt, auch wenn der Standort unten noch auf den höchsten Punkt rückt
+  const spot = { lat: (peak ?? pos).lat, lon: (peak ?? pos).lon, peak: !!peak };
+  const target = { ...spot, name: peak ? peak.name : pos.name ?? favourites()[favouriteAt(spot)]?.name, spot };
   $('status').textContent = 'Gelände wird geladen …';
   try {
     const h = peak?.ele ?? await groundHeight(target);
@@ -85,7 +87,9 @@ async function goTo(pos, { snapRadius = 0 } = {}) {
     current = target;
     marker.setLatLng([target.lat, target.lon]).addTo(map);
     horizon = path = null;
+    if (heading !== undefined) pano.view.heading = heading;
     pano.goTo(target, h);
+    showStar();
     clearWeather(); // vor updateSun, sonst stünden noch die Wolken des alten Orts im Bild
     updateSun();
     await settled(id);
@@ -111,6 +115,88 @@ async function goTo(pos, { snapRadius = 0 } = {}) {
     if (id === visit) $('status').textContent = 'Daten konnten nicht geladen werden. Internetverbindung prüfen und Punkt erneut wählen.';
   }
 }
+
+// --- Lieblingsorte ---
+function favourites() {
+  try {
+    const list = JSON.parse(localStorage.getItem('favourites'));
+    return Array.isArray(list) ? list.filter(f => f && Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.name) : [];
+  } catch { return []; }
+}
+const favouriteAt = ({ lat, lon }) => favourites().findIndex(f => Math.abs(f.lat - lat) < 2e-5 && Math.abs(f.lon - lon) < 2e-5);
+
+/** Merkt den Ort oder entfernt ihn wieder; true, wenn er nun gemerkt ist. */
+function toggleFavourite(place) {
+  const list = favourites(), at = favouriteAt(place);
+  if (at < 0) list.push(place); else list.splice(at, 1);
+  localStorage.setItem('favourites', JSON.stringify(list));
+  showStar();
+  return at < 0;
+}
+
+function markStar(button, on, name) {
+  button.textContent = on ? '★' : '☆';
+  button.setAttribute('aria-pressed', on);
+  button.title = on ? 'Aus den Lieblingsorten entfernen' : 'Als Lieblingsort merken';
+  button.setAttribute('aria-label', `${name}: ${button.title}`);
+}
+function showStar() {
+  if (!current) return;
+  $('star').hidden = false;
+  markStar($('star'), favouriteAt(current.spot) >= 0, current.name ?? 'Gewählter Punkt');
+}
+$('star').addEventListener('click', () => {
+  const { spot, name } = current, near = name ? null : peakNear(spot, 2000);
+  toggleFavourite({
+    ...spot,
+    name: name ?? (near ? `Punkt bei ${near.name}` : `Punkt ${spot.lat.toFixed(4)}, ${spot.lon.toFixed(4)}`),
+    ele: Math.round(pano.ground),
+    heading: Math.round(pano.view.heading),
+  });
+  if ($('places').getAttribute('aria-expanded') === 'true') showPlaces();
+});
+
+const openFavourite = f => goTo({ lat: f.lat, lon: f.lon, name: f.name }, { snapRadius: f.peak ? 5 : 0, heading: f.heading });
+
+function showPlaces() {
+  searchId++; // eine noch laufende Suche soll die Liste nicht ersetzen
+  const rows = favourites().sort((a, b) => a.name.localeCompare(b.name, 'de')).map(f => {
+    const li = document.createElement('li'), open = document.createElement('button'), mark = document.createElement('button');
+    open.type = mark.type = 'button';
+    open.textContent = `${f.name}, ${f.ele}\u00a0m`;
+    open.onclick = () => {
+      showResults(false);
+      $('q').value = '';
+      map.setView([f.lat, f.lon], 13);
+      openFavourite(f);
+    };
+    // Bleibt nach dem Entfernen in der offenen Liste, damit ein Fehlgriff sich zurücknehmen lässt
+    mark.className = 'mark';
+    markStar(mark, true, f.name);
+    mark.onclick = () => markStar(mark, toggleFavourite(f), f.name);
+    li.append(open, mark);
+    return li;
+  });
+  if (!rows.length) {
+    const li = document.createElement('li'), p = document.createElement('p');
+    p.textContent = 'Noch keine Lieblingsorte. Mit dem Stern neben dem Ortsnamen merkst du dir den Standort.';
+    li.append(p);
+    rows.push(li);
+  }
+  $('results').replaceChildren(...rows);
+  showResults(true, true);
+}
+function showResults(on, places = false) {
+  $('results').hidden = !on;
+  $('places').setAttribute('aria-expanded', on && places);
+}
+$('places').addEventListener('click', () => {
+  clearTimeout(searchTimer);
+  if ($('places').getAttribute('aria-expanded') === 'true') showResults(false);
+  else showPlaces();
+});
+document.addEventListener('pointerdown', e => { if (!$('search').contains(e.target) && e.target !== $('star')) showResults(false); });
+addEventListener('storage', e => { if (e.key === 'favourites') showStar(); }); // in einem anderen Tab geändert
 
 async function updateLabels(id = visit) {
   if (!current) return;
@@ -351,7 +437,7 @@ let searchTimer, searchId = 0;
 
 async function search() {
   const text = $('q').value.trim(), id = ++searchId, box = $('results');
-  if (text.length < 2) { box.hidden = true; return; }
+  if (text.length < 2) { showResults(false); return; }
   const hits = findPeaks(text).map(p => ({ ...p, label: `${p.name}, ${p.ele} m`, snap: 5 }));
   try {
     const url = `${API}/api/SearchServer?type=locations&origins=gazetteer,gg25,zipcode&sr=4326&limit=20&lang=de&searchText=${encodeURIComponent(text)}`;
@@ -373,7 +459,7 @@ async function search() {
     button.type = 'button';
     button.textContent = hit.label;
     button.onclick = () => {
-      box.hidden = true;
+      showResults(false);
       $('q').value = hit.name;
       map.setView([hit.lat, hit.lon], 13);
       goTo({ lat: hit.lat, lon: hit.lon, name: hit.name }, { snapRadius: hit.snap ?? ($('snap').checked ? 200 : 0) });
@@ -387,16 +473,16 @@ async function search() {
     items.push(p);
   }
   box.replaceChildren(...items.map(el => { const li = document.createElement('li'); li.append(el); return li; }));
-  box.hidden = false;
+  showResults(true);
 }
 $('q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 250); });
 $('search').addEventListener('submit', async e => {
   e.preventDefault();
   clearTimeout(searchTimer);
   await search();
-  $('results').querySelector('button')?.click();
+  if (!$('results').hidden) $('results').querySelector('button')?.click();
 });
-$('search').addEventListener('keydown', e => { if (e.key === 'Escape') $('results').hidden = true; });
+$('search').addEventListener('keydown', e => { if (e.key === 'Escape') showResults(false); });
 
 // --- Bedienelemente ---
 // Schalter bleiben auf diesem Gerät gespeichert. Datum, Uhrzeit und Höhe über Boden beginnen immer neu.
@@ -599,7 +685,9 @@ try {
   // Nachts wäre beim Öffnen alles dunkel: dann mit dem Mittag beginnen
   if (sunPosition(start, fromLocal($('day').value, +$('time').value)).altitude < 0) $('time').value = 720;
   map.setView([start.lat, start.lon], 11);
-  goTo({ lat: start.lat, lon: start.lon }, { snapRadius: 200 });
+  const favourite = favourites()[favouriteAt(start)];
+  if (favourite) openFavourite({ ...favourite, heading: start.heading });
+  else goTo({ lat: start.lat, lon: start.lon }, { snapRadius: 200 });
 } catch (err) {
   console.error(err);
   $('status').textContent = 'Start fehlgeschlagen. Internetverbindung prüfen und Seite neu laden.';

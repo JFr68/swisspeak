@@ -45,7 +45,9 @@ Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit vier Symbolen die Be
 Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus und wieder ein. Die Quellenangaben bleiben dabei immer sichtbar.
 
 ## Gespeicherte Einstellungen
-Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», Kartenart, Bildqualität und Videoformat.
+Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», Kartenart, Bildqualität, Videoformat und Lieblingsorte.
+
+Lieblingsorte (`favourites`): Der Stern neben dem Ortsnamen merkt den Standort samt Blickrichtung, die Liste öffnet der Knopf neben dem Suchfeld. Gespeichert ist `spot`, der gewählte Punkt vor dem Verschieben auf den höchsten Punkt des Geländes.
 
 ## Bildqualität
 Vier Stufen in `QUALITY` (`js/panorama.js`): Auflösung, Kantenglättung, Geländefeinheit, Wolken und Abstand der Schattenrechnungen.
