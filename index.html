@@ -39,7 +39,9 @@
   <canvas id="overlay" tabindex="0" aria-label="Panorama: ziehen zum Umschauen, Mausrad zum Zoomen"></canvas>
   <div id="status" role="status"></div>
   <div id="bottom">
-  <div id="info"><button id="star" type="button" aria-label="Als Lieblingsort merken" aria-pressed="false" hidden>☆</button><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span></div>
+  <div id="info"><button id="star" type="button" aria-label="Als Lieblingsort merken" aria-pressed="false" hidden>☆</button><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span>
+    <div id="routeBar" hidden><span id="routeText"></span><button id="fly" type="button">▶ Abfliegen</button><button id="turnRoute" type="button">Umkehren</button><a id="routeLink" target="_blank" rel="noopener">Beschrieb</a><button id="noRoute" type="button" aria-label="Route abwählen" title="Route abwählen">✕</button></div>
+  </div>
   <div id="controls">
     <div id="settings">
       <div id="viewControls">
@@ -66,7 +68,7 @@
         <label><input id="climb" type="checkbox"> <span><i class="key" style="background: linear-gradient(90deg, #ff8c00 50%, #ff4fd8 50%)"></i>Klettern</span></label>
         <label><input id="bike" type="checkbox"> <span><i class="key" style="background: #d06400"></i>Mountainbike</span></label>
         <label><input id="slope" type="checkbox"> <span><i class="key" style="background: linear-gradient(90deg, #f8e800 20%, #f86d20 20% 40%, #e0005a 40% 60%, #c987bd 60% 80%, #505050 80%)"></i>Hangneigung ab 30°</span></label>
-        <p>Nur zur Orientierung, nicht zur Tourenplanung.</p>
+        <p>Route auf der Karte antippen, um ihr entlang zu fliegen. Nur zur Orientierung, nicht zur Tourenplanung.</p>
       </fieldset>
     </div>
     <div id="actions">

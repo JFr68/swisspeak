@@ -3,9 +3,10 @@ import { AlpineTerrainProvider } from './terrain.js';
 
 import { clearness, cloudLight, createCloudStage, lightAt } from './clouds.js';
 import { Drone } from './drone.js';
+import { RouteDrone } from './routeDrone.js';
 import { ShadowCaster, createShadowMaterial } from './shadow.js';
 import { clock, horizonAt } from './sun.js';
-import { createTourLayers, TOURS } from './tours.js';
+import { addRouteLayer, createTourLayers, TOURS } from './tours.js';
 
 const Cesium = window.Cesium;
 const RAD = Math.PI / 180;
@@ -24,7 +25,7 @@ const QUALITY = [
   { pixels: 1, msaa: 1, detail: 2.6, shadowPause: 300, clouds: { scale: 0.3, step: 2, blur: 5 } },
   { pixels: 0.75, msaa: 1, detail: 3.2, shadowPause: 500, clouds: { scale: 0.3, step: 2.6, blur: 5 } },
 ];
-const AHEAD = 12; // Grad, die eine Videoaufnahme beim Laden vorausschaut
+const AHEAD = 1 / 30; // Anteil der Runde, den eine Videoaufnahme beim Laden vorausschaut
 const SLOW_FRAME = 40; // ms; darüber geht die Automatik eine Stufe herunter
 // Gibt dem Browser Zeit zum Laden. setTimeout wäre in verdeckten Fenstern auf einmal je Sekunde gebremst.
 const breathe = () => new Promise(resolve => {
@@ -38,6 +39,8 @@ async function pause(ms) {
   for (const end = performance.now() + ms; performance.now() < end;) await breathe();
 }
 const PHONE = matchMedia('(pointer: coarse)').matches;
+
+const withCart = p => ({ ...p, cart: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.ele) });
 
 export class Panorama {
   constructor(container, canvas, credits) {
@@ -53,8 +56,10 @@ export class Panorama {
     this.clouds = null;
     this.shadowsDue = false;
     this.drone = null;
+    this.route = null; // gewählte Route, der die Drohne folgt
     this.playing = false; // Tagesablauf läuft
     this.dragging = false;
+    this.onLanded = () => {}; // nach der Landung auf einer Route, mit dem neuen Standort
     this.onDrone = () => {}; // wird bei Start und Ende des Drohnenflugs gerufen
     this.onViewChange = () => {};
 
@@ -176,12 +181,13 @@ export class Panorama {
   get altitude() { return this.ground + this.eye; }
 
   async startDrone() {
-    const position = this.position;
-    const drone = await Drone.create(position, this.view);
-    if (this.position !== position || this.drone) return; // inzwischen anderer Standort
+    const { position, route } = this;
+    const drone = route ? await RouteDrone.create(route, position, this.view) : await Drone.create(position, this.view);
+    if (this.position !== position || this.route !== route || this.drone) return; // inzwischen anderer Standort
     this.drone = drone;
     // Beim Laden liegt dort vorübergehend viel zu tiefes Gelände: dann gilt die erwartete Höhe
     if (Math.abs(this.ground - this.expected) > 40) this.ground = this.expected;
+    drone.labels = drone.labels?.map(withCart);
     const fov = drone.start.fov;
     for (const p of this.labels) p.clear = undefined;
     this.onDrone(true);
@@ -191,12 +197,28 @@ export class Panorama {
       if (this.videoTime !== null) { last = now; requestAnimationFrame(frame); return; }
       const dt = Math.max(0, Math.min(now - last, 200)) / 1000;
       last = now;
-      if (!drone.step(dt)) { this._endDrone(); this._apply(); return; }
+      if (!drone.step(dt)) {
+        const { landed } = drone;
+        this._endDrone();
+        if (landed) { // auf der Route gelandet: dort stehen bleiben
+          this.position = { lat: landed.lat, lon: landed.lon };
+          this.ground = this.expected = landed.ground;
+        }
+        this._apply();
+        if (landed) this.onLanded(landed);
+        return;
+      }
       this.view.fov = fov + (this._flightFov() - fov) * drone.progress;
       this._apply();
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+  }
+
+  /** Beschriftung im Flug: einer Route entlang die Gipfel daneben, dazu die fernen vom Ausgangspunkt. */
+  get _flightLabels() {
+    const own = this.drone?.labels;
+    return own ? [...own, ...this.labels.filter(p => p.distance > 25000)] : this.labels;
   }
 
   /** Bildwinkel im Flug; im Hochformat enger, sonst wäre der Gipfel winzig. */
@@ -217,7 +239,7 @@ export class Panorama {
     const w = width / scale, h = height / scale; // scale bestimmt, wie gross die Beschriftung wirkt
     try {
       this.videoTime = 0;
-      for (const p of this.labels) p.checked = undefined; // andere Zeitrechnung
+      for (const p of this._flightLabels) p.checked = undefined; // andere Zeitrechnung
       widget.useDefaultRenderLoop = false;
       Object.assign(drone, { progress: 1, landing: false, held: false });
       // Feste Grösse unabhängig vom Fenster, zur Ansicht verkleinert eingepasst
@@ -236,8 +258,8 @@ export class Panorama {
       this._resize();
       widget.resize();
       this.view.fov = this._flightFov();
-      const from = drone.angle;
-      const flyTo = angle => { drone.angle = angle; this._apply(); };
+      const from = drone.mark;
+      const flyTo = share => { drone.seek(from, share); this._apply(); };
       const draw = () => {
         scene.requestRender();
         scene.render(widget.clock.currentTime);
@@ -246,43 +268,43 @@ export class Panorama {
         return scene.globe.tilesLoaded; // wahr, wenn für dieses Bild nichts gefehlt hat
       };
       // Entwürfe sieht niemand: Sie bringen Cesium dazu, Gelände zu laden, und lassen die aufwendigen Wolken weg
-      const draft = angle => {
+      const draft = share => {
         this.cloudStage.draft = this.draft = true;
-        flyTo(angle);
+        flyTo(share);
         const ready = draw();
         this.cloudStage.draft = this.draft = false;
         return ready;
       };
       for (let i = 0; i < count; i++) {
         this.videoTime = i * 1000 / fps;
-        const angle = from + 360 * i / count;
+        const share = i / count;
         if (i % 8 === 0) await breathe(); // damit «Abbrechen» und die Anzeige reagieren
-        if (i % 2) draft(angle + AHEAD); // lädt schon, was bald ins Bild kommt
-        flyTo(angle);
+        if (i % 2) draft(share + AHEAD); // lädt schon, was bald ins Bild kommt
+        flyTo(share);
         // Erst wenn alles Gelände für dieses Bild da ist; nach einer Weile auch so, falls eine Kachel fehlt
         const patience = performance.now() + (i ? 4000 : 30000);
         if (!draw() || !i) {
           let stuck = performance.now() + 1500;
           do {
             await pause(10);
-            if (performance.now() < stuck) draft(angle + AHEAD);
+            if (performance.now() < stuck) draft(share + AHEAD);
             else if (stuck > 0) {
               // Vielleicht verdrängen sich die beiden Gelände: mehr Platz, und dieses Bild allein fertig laden
               scene.globe.tileCacheSize = Math.min(2000, scene.globe.tileCacheSize + 200);
               stuck = 0;
             }
-          } while (!draft(angle) && performance.now() < patience);
-          flyTo(angle);
+          } while (!draft(share) && performance.now() < patience);
+          flyTo(share);
           draw();
         }
         // Ab hier keine Pause mehr: Der Browser leert die Zeichenfläche, sobald er sie angezeigt hat
         yield [scene.canvas, canvas];
       }
-      drone.angle = from;
+      drone.mark = from;
     } finally {
       this.cloudStage.draft = this.draft = false;
       this.videoTime = null;
-      for (const p of this.labels) p.checked = undefined;
+      for (const p of this._flightLabels) p.checked = undefined;
       for (const el of [container, canvas]) el.removeAttribute('style');
       scene.globe.tileCacheSize = cache;
       this._useLevel(level);
@@ -314,7 +336,7 @@ export class Panorama {
 
   setEye(m) { this.eye = m; this.checkedFov = undefined; this._apply(); }
   setLabels(peaks) {
-    this.labels = peaks.map(p => ({ ...p, cart: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.ele) }));
+    this.labels = peaks.map(withCart);
     this.scene.requestRender();
   }
   /** Licht und Sonnenbahn; null zeigt das Luftbild gleichmässig hell. */
@@ -346,7 +368,18 @@ export class Panorama {
   /** Wege oder Touren (id aus tours.js) aufs Gelände zeichnen. */
   setTour(id, on) {
     this.tours[id].show = on;
-    const used = [...new Set(TOURS.filter(t => this.tours[t.id].show).map(t => t.credit))];
+    this._creditTours();
+  }
+  /** Route aus routes.js hervorheben und als Flugweg vormerken; null hebt sie auf. */
+  setRoute(route) {
+    if (this.routeLayer) this.scene.imageryLayers.remove(this.routeLayer);
+    this.route = route;
+    this.routeLayer = route && addRouteLayer(this.scene, route.line);
+    this._creditTours();
+  }
+  _creditTours() {
+    const shown = TOURS.filter(t => this.tours[t.id].show).map(t => t.credit);
+    const used = [...new Set(this.route ? [...shown, this.route.credit] : shown)];
     this.tourCredits.textContent = used.length ? ` · Touren: © ${used.join(', ')}` : '';
     this.scene.requestRender();
   }
@@ -640,8 +673,8 @@ export class Panorama {
     ctx.font = '600 13px "Segoe UI", sans-serif';
     ctx.textAlign = 'left';
     ctx.lineJoin = 'round';
-    let labels = this.labels;
-    if (this.pose?.level > 0.3 && this.position.name) {
+    let labels = this._flightLabels;
+    if (this.pose?.level > 0.3 && this.position.name && !this.drone.route) {
       const { lat, lon, name } = this.position, ele = Math.round(this.ground);
       labels = [{ name, ele, clear: 1, target: true, cart: Cesium.Cartesian3.fromDegrees(lon, lat, ele) }, ...labels];
     }

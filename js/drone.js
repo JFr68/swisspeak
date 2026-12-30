@@ -1,8 +1,8 @@
 // Drohnenflug: Kreisbahn um den Standort, die dem Gelände ausweicht und den Blick aufs Ziel frei hält.
 import { loadArea } from './dem.js';
 
-const RAD = Math.PI / 180;
-const M_LAT = 6371000 * RAD;
+export const RAD = Math.PI / 180;
+export const M_LAT = 6371000 * RAD;
 const AREA = 7000;      // halbe Seitenlänge des Geländeausschnitts in m
 const STEPS = 72;       // Stützpunkte der Bahn, alle 5°
 const CLEARANCE = 120;  // Mindesthöhe über Boden in m
@@ -10,9 +10,9 @@ const SMOOTH = 3;
 const TURN = 5;         // Grad je Sekunde
 const TRANSITION = 5;   // Sekunden für Start und Landung
 const RADIUS = [400, 5000], TILT = [3, 65];
-const clamp = (v, [min, max]) => Math.max(min, Math.min(max, v));
-const mix = (a, b, t) => a + (b - a) * t;
-const ease = t => t * t * (3 - 2 * t);
+export const clamp = (v, [min, max]) => Math.max(min, Math.min(max, v));
+export const mix = (a, b, t) => a + (b - a) * t;
+export const ease = t => t * t * (3 - 2 * t);
 
 export class Drone {
   /** view ist die Blickrichtung beim Start: Die Drohne fliegt rückwärts davon weg. */
@@ -26,6 +26,7 @@ export class Drone {
     this.center = center;
     this.mLon = M_LAT * Math.cos(center.lat * RAD);
     this.height = height;
+    this.area = AREA;
     this.start = { ...view };
     this.angle = view.heading + 180; // Richtung vom Ziel zur Drohne
     this.radius = 1500;
@@ -46,6 +47,11 @@ export class Drone {
     this.landing = true;
     this.start.pitch = -2;
   }
+
+  // Für das Video: Stelle merken und zu einem Anteil (0 bis 1) der Runde springen
+  get mark() { return this.angle; }
+  set mark(angle) { this.angle = angle; }
+  seek(from, share) { this.angle = from + 360 * share; }
 
   orbit(degrees) { this.angle += degrees; }
   raise(degrees) { this.tilt = clamp(this.tilt + degrees, TILT); this.track = null; }
@@ -102,7 +108,7 @@ export class Drone {
     const d = Math.hypot(dx, dy), end = Math.min(d - 150, 2 * AREA);
     for (let s = 60; s < end; s += 60) {
       const x = pose.x + dx * s / d, y = pose.y + dy * s / d;
-      if (Math.abs(x) > AREA || Math.abs(y) > AREA) break;
+      if (Math.abs(x) > this.area || Math.abs(y) > this.area) break;
       const line = pose.altitude + (ele - pose.altitude) * s / d - s * (d - s) / (2 * 6371000);
       if (this.ground(x, y) > line + 20) return true;
     }

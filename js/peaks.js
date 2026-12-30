@@ -29,6 +29,20 @@ export function findPeaks(text, max = 4) {
   return [...hits.filter(exact), ...hits.filter(p => !exact(p))].slice(0, max);
 }
 
+/** Gipfel höchstens radius Meter neben einer Linie [[lat, lon], ...], nach Höhe; distance ist der Abstand zu ihr. */
+export function peaksAlong(line, radius) {
+  const points = [];
+  for (const [lat, lon] of line) {
+    const p = { lat, lon };
+    if (!points.length || distance(points.at(-1), p) > 1000) points.push(p);
+  }
+  const lats = points.map(p => p.lat), lons = points.map(p => p.lon), dLat = radius / R / RAD, dLon = dLat * 1.6;
+  const [south, north, west, east] = [Math.min(...lats) - dLat, Math.max(...lats) + dLat, Math.min(...lons) - dLon, Math.max(...lons) + dLon];
+  return peaks.filter(p => p.lat > south && p.lat < north && p.lon > west && p.lon < east)
+    .map(p => ({ ...p, distance: Math.min(...points.map(q => distance(p, q))) }))
+    .filter(p => p.distance < radius);
+}
+
 /** Höchster bekannter Gipfel im Umkreis. */
 export function peakNear(pos, radius) {
   return peaks.find(p => Math.abs(p.lat - pos.lat) < 0.1 && distance(pos, p) <= radius);

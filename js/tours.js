@@ -1,7 +1,7 @@
 // Wege und Touren als Ebenen für Karte (Leaflet) und Panorama (Cesium).
 const L = window.L, Cesium = window.Cesium;
 const EXTENT = [5.9, 45.7, 10.6, 47.9]; // West, Süd, Ost, Nord
-const COLORS = { v: '#ff4fd8', r: '#ff8c00', spot: '#ff8c00' };
+const COLORS = { route: '#00e5ff', v: '#ff4fd8', r: '#ff8c00', spot: '#ff8c00' };
 
 // Reihenfolge = Stapelung, unten zuerst. max: feinste Kachelstufe bei swisstopo
 export const TOURS = [
@@ -34,10 +34,12 @@ function loadClimbing() {
 
 // --- Panorama: Kletterorte in Kacheln zeichnen, die Cesium wie ein Luftbild aufs Gelände legt ---
 const SIZE = 256;
+const EMPTY = { spots: [], ways: [] };
 const blank = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
 
-async function climbTile(x, y, z) {
-  const { spots, ways } = await loadClimbing();
+const climbTile = async (x, y, z) => drawTile(await loadClimbing(), x, y, z);
+
+function drawTile({ spots, ways }, x, y, z) {
   const n = 2 ** z, margin = 12;
   const size = z < 12 ? 0.35 : z < 14 ? 0.6 : 1; // grobe Kacheln liegen in der Ferne, dort wären die Zeichen riesig
   const at = (lat, lon) => {
@@ -67,11 +69,11 @@ async function climbTile(x, y, z) {
   return canvas;
 }
 
-function climbProvider(rectangle) {
+function tileProvider(rectangle, requestImage) {
   return {
     rectangle, tilingScheme: new Cesium.WebMercatorTilingScheme(), tileWidth: SIZE, tileHeight: SIZE,
     minimumLevel: 10, maximumLevel: 19, hasAlphaChannel: true, errorEvent: new Cesium.Event(),
-    getTileCredits() {}, pickFeatures() {}, requestImage: climbTile,
+    getTileCredits() {}, pickFeatures() {}, requestImage,
   };
 }
 
@@ -81,14 +83,39 @@ export function createTourLayers(scene) {
   for (const t of TOURS) {
     const provider = t.layer
       ? new Cesium.UrlTemplateImageryProvider({ url: url(t), minimumLevel: 9, maximumLevel: t.max, rectangle })
-      : climbProvider(rectangle);
+      : tileProvider(rectangle, climbTile);
     layers[t.id] = scene.imageryLayers.addImageryProvider(provider);
     Object.assign(layers[t.id], { show: false, alpha: t.alpha ?? 1 });
   }
   return layers;
 }
 
+/** Zeichnet eine gewählte Route aufs Gelände und liefert die Ebene. */
+export function addRouteLayer(scene, line) {
+  const lats = line.map(p => p[0]), lons = line.map(p => p[1]), pad = 0.002;
+  const rectangle = Cesium.Rectangle.fromDegrees(Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad);
+  const data = { ...EMPTY, ways: [{ kind: 'route', line }] };
+  return scene.imageryLayers.addImageryProvider(tileProvider(rectangle, async (x, y, z) => drawTile(data, x, y, z)));
+}
+export const routeColor = COLORS.route;
+
 // --- Karte ---
+/** Klettersteige und -routen nahe beim Punkt; gleichnamige Abschnitte in der Nähe gehören zusammen. */
+export async function climbingWaysNear(map, latlng, pixels) {
+  const { ways } = await loadClimbing(), at = map.latLngToLayerPoint(latlng), bounds = map.getBounds(), found = new Map();
+  for (const w of ways) {
+    if (!w.line.some(p => bounds.contains(p))) continue;
+    const points = w.line.map(p => map.latLngToLayerPoint(p));
+    if (!points.some((p, i) => i && L.LineUtil.pointToSegmentDistance(at, points[i - 1], p) <= pixels)) continue;
+    const same = w.name ? ways.filter(o => o.name === w.name && o.kind === w.kind && map.distance(o.line[0], w.line[0]) < 3000) : [w];
+    found.set(w.name || w, {
+      kind: 'climb', name: w.name || names[w.kind], info: [names[w.kind], w.grade && `Grad ${w.grade}`].filter(Boolean).join(' · '),
+      credit: 'OpenStreetMap', parts: same.map(o => o.line),
+    });
+  }
+  return [...found.values()];
+}
+
 const names = { v: 'Klettersteig', r: 'Kletterroute' };
 
 /** Klettergebiete zum Antippen; onSpot erhält { lat, lon, name }. */

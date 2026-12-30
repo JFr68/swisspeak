@@ -2,8 +2,8 @@
 // Das Video läuft darum gleichmässig, auch wenn der Computer länger braucht.
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
 // size: Anteil von Full HD, quality: Stufe in QUALITY (panorama.js)
-const FULL = { size: 1, fps: 30, seconds: 36, bitrate: 12e6, quality: 0 };
-const FAST = { size: 2 / 3, fps: 24, seconds: 24, bitrate: 6e6, quality: 2 }; // rund fünfmal weniger Bildpunkte
+const FULL = { size: 1, fps: 30, seconds: 36, longest: 75, bitrate: 12e6, quality: 0 };
+const FAST = { size: 2 / 3, fps: 24, seconds: 24, longest: 50, bitrate: 6e6, quality: 2 }; // rund fünfmal weniger Bildpunkte
 // Masse für Full HD. scale: Grösse der Gipfelnamen; text: Schriftgrössen für Titel, Untertitel und Quellen.
 // Das Hochformat wird auf dem Handy viel kleiner angezeigt, darum dort alles grösser.
 const FORMATS = {
@@ -20,7 +20,9 @@ export const canRecord = 'VideoEncoder' in window;
  * onProgress erhält den Anteil 0 bis 1. Liefert { blob, extension }.
  */
 export async function recordOrbit(pano, { format, title, subtitle, credits, onProgress, signal }) {
-  const { size: k, fps, seconds, bitrate, quality } = pano.fastVideo ? FAST : FULL;
+  const { size: k, fps, seconds: round, longest, bitrate, quality } = pano.fastVideo ? FAST : FULL;
+  // Lange Routen bekommen mehr Zeit, sonst rast das Gelände vorbei
+  const seconds = pano.route ? Math.round(Math.max(round, Math.min(longest, pano.route.length / 220))) : round;
   const { scale, text, ...full } = FORMATS[format];
   const width = full.width * k, height = full.height * k, count = seconds * fps;
   const media = await import(LIBRARY);

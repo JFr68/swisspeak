@@ -48,6 +48,14 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #timeOut { display: inline-block; min-width: 3em; font-variant-numeric: tabular-nums; }
 #quality option { color: #1d2730; background: #fff; }
 #quality, #day { font: inherit; color: #fff; color-scheme: dark; background: none; border: 1px solid #fff8; border-radius: 4px; padding: 1px 6px; }
+#routeBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; pointer-events: auto; }
+#routeBar[hidden], #routeBar a:not([href]) { display: none; }
+#routeText { flex-basis: 100%; }
+#routeBar :is(button, a) { font: inherit; color: inherit; text-decoration: none; background: none; border: 1px solid #fff8; border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+#routeBar #fly { border-color: #00e5ff; color: #00e5ff; min-width: 7.2em; }
+#routeBar :is(button, a):focus-visible { outline: 2px solid #ffd75e; outline-offset: 1px; }
+#routeBar.flying :not(#fly) { display: none; }
+#results small { display: block; color: #55636e; }
 #controls #tours { flex-basis: 100%; }
 #viewPane:not(.tours) #tours { display: none; }
 #tours p { margin: 0; font-size: 12px; }
@@ -104,6 +112,9 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   #info strong { font-size: 15px; }
   #bottom { gap: 4px; left: 0; right: 0; bottom: 0; }
   .folded #info { padding: 3px 9px; }
+  #routeBar.flying { display: none; } /* «Landen» steht in der Leiste */
+  #routeBar :is(button, a) { min-height: 44px; display: flex; align-items: center; }
+  #info:has(#routeBar:not([hidden])) { margin-right: 6px; padding-bottom: 6px; }
   .folded #info strong { display: inline; margin-right: 8px; }
   #star, .folded #star { margin: -10px -9px -10px 4px; }
   #credits { font-size: 9.5px; line-height: 1.25; margin: 0 8px; }

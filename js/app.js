@@ -5,7 +5,8 @@ import { cloudsAt, describeClouds, loadClouds } from './clouds.js';
 import { loadShadowGrids } from './shadow.js';
 import { describe, direction, loadForecast, loadMeasurement } from './weather.js';
 import { Panorama } from './panorama.js';
-import { createTourMapLayers, TOURS } from './tours.js';
+import { extended, findRoutes, loadRoute, reversed, startHeading } from './routes.js';
+import { createTourMapLayers, routeColor, TOURS } from './tours.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
 const L = window.L;
@@ -55,6 +56,11 @@ pano.onViewChange = () => {
 function showInfo() {
   $('place').textContent = current.name ?? 'Gewählter Punkt';
   const { pose, drone } = pano;
+  if (pose && drone.route) {
+    const km = m => (m / 1000).toFixed(1);
+    $('detail').textContent = `Drohne auf ${Math.round(pose.altitude / 10) * 10} m ü. M. · Kilometer ${km(drone.at)} von ${km(drone.length)}`;
+    return;
+  }
   $('detail').textContent = pose
     ? `${Math.round(pano.ground)} m ü. M. · Drohne auf ${Math.round(pose.altitude / 10) * 10} m, ${(drone.radius * pose.level / 1000).toFixed(1)} km entfernt`
     : `${Math.round(pano.ground)} m ü. M. · Blick ${Math.round(pano.view.heading) % 360}°`;
@@ -74,8 +80,9 @@ const settled = id => new Promise(resolve => {
   }, 200);
 });
 
-async function goTo(pos, { snapRadius = 0, heading } = {}) {
+async function goTo(pos, { snapRadius = 0, heading, keepRoute = false } = {}) {
   const id = ++visit;
+  if (!keepRoute) setRoute(null);
   const peak = snapRadius ? peakNear(pos, snapRadius) : null;
   // spot bleibt, auch wenn der Standort unten noch auf den höchsten Punkt rückt
   const spot = { lat: (peak ?? pos).lat, lon: (peak ?? pos).lon, peak: !!peak };
@@ -116,6 +123,88 @@ async function goTo(pos, { snapRadius = 0, heading } = {}) {
     if (id === visit) $('status').textContent = 'Daten konnten nicht geladen werden. Internetverbindung prüfen und Punkt erneut wählen.';
   }
 }
+
+// --- Routen ---
+const routeLine = L.layerGroup([
+  L.polyline([], { color: '#14202b', weight: 9, opacity: 0.75, interactive: false }),
+  L.polyline([], { color: routeColor, weight: 5, interactive: false }),
+]);
+
+/** Route hervorheben und als Flugweg vormerken; null hebt sie auf. */
+function setRoute(route) {
+  if (route === pano.route) return;
+  pano.setRoute(route);
+  $('routeBar').hidden = !route;
+  if (!route) { routeLine.remove(); return; }
+  routeLine.eachLayer(line => line.setLatLngs(route.line));
+  routeLine.addTo(map);
+  $('routeText').textContent = [route.info, `${(route.length / 1000).toFixed(1)} km`].filter(Boolean).join(' · ');
+  if (route.link) $('routeLink').href = route.link; else $('routeLink').removeAttribute('href');
+}
+
+/** Route wählen und sich an ihren Anfang stellen. */
+function openRoute(route) {
+  setRoute(route);
+  const [lat, lon] = route.line[0];
+  goTo({ lat, lon, name: route.name }, { heading: startHeading(route), keepRoute: true });
+}
+
+/** Beim Tippen auf die Karte: Routen an dieser Stelle zur Wahl anbieten, sonst stand() ausführen. */
+async function offerRoutes(latlng, stand) {
+  const ids = TOURS.map(t => t.id).filter(id => id !== 'slope' && $(id).checked);
+  if (!ids.length || map.getZoom() < 11) { stand(); return; }
+  const id = ++searchId;
+  const row = (text, small, action) => {
+    const li = document.createElement('li'), button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+    if (small) button.append(Object.assign(document.createElement('small'), { textContent: small }));
+    button.onclick = action;
+    li.append(button);
+    return li;
+  };
+  const here = row('Hier stehen', '', () => { searchId++; showResults(false); stand(); });
+  const wait = Object.assign(document.createElement('li'), { innerHTML: '<p>Routen werden gesucht …</p>' });
+  $('results').replaceChildren(here, wait);
+  showResults(true);
+  let hits = [];
+  try { hits = await findRoutes(map, latlng, ids); } catch (err) { console.error(err); }
+  if (id !== searchId || $('results').hidden) return;
+  if (!hits.length) { showResults(false); stand(); return; }
+  wait.remove();
+  const choose = (hit, base) => async () => {
+    showResults(false);
+    const at = ++visit; // ein anderer Standort in der Zwischenzeit geht vor
+    $('status').textContent = 'Route wird geladen …';
+    try {
+      let route = await loadRoute(hit);
+      if (at !== visit) return;
+      if (base) route = extended(base, route);
+      if (!route) {
+        $('status').textContent = 'Dieser Abschnitt schliesst nicht an die Enden der Route an.';
+        return;
+      }
+      openRoute(route);
+      map.fitBounds(L.latLngBounds(route.line), { paddingTopLeft: [20, 60], paddingBottomRight: [20, 20], maxZoom: 15 });
+    } catch (err) {
+      console.error(err);
+      if (at === visit) $('status').textContent = 'Die Route konnte nicht geladen werden. Bitte erneut versuchen.';
+    }
+  };
+  const base = pano.route; // ganze Routen sind schon vollständig, nur Wegabschnitte lassen sich anhängen
+  const fits = hit => base && hit.kind === 'path' && !base.ids.includes(hit.id) && extended(base, { ...hit, ids: [hit.id], line: hit.parts[0] });
+  $('results').append(...hits.filter(hit => !base?.ids.includes(hit.id) || !hit.id)
+    .map(hit => fits(hit) ? row('An die Route anhängen', hit.info, choose(hit, base)) : row(hit.name, hit.info, choose(hit))));
+}
+
+$('fly').addEventListener('click', () => $('drone').click());
+$('noRoute').addEventListener('click', () => {
+  if (pano.drone?.route) return; // zuerst landen
+  setRoute(null);
+});
+$('turnRoute').addEventListener('click', () => { if (!pano.drone) openRoute(reversed(pano.route)); });
+pano.onLanded = ({ lat, lon, end }) => {
+  const { route } = pano, name = route?.name ?? current.name;
+  goTo({ lat, lon, name: end ? `Ende: ${name}` : name }, { keepRoute: true });
+};
 
 // --- Lieblingsorte ---
 function favourites() {
@@ -430,7 +519,7 @@ new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 map.on('click', e => {
   const { lat, lng } = e.latlng.wrap();
   const metersPerPixel = 156543 * Math.cos(lat * Math.PI / 180) / 2 ** map.getZoom();
-  goTo({ lat, lon: lng }, { snapRadius: $('snap').checked ? Math.min(3000, 18 * metersPerPixel) : 0 });
+  offerRoutes({ lat, lng }, () => goTo({ lat, lon: lng }, { snapRadius: $('snap').checked ? Math.min(3000, 18 * metersPerPixel) : 0 }));
 });
 
 // --- Suche ---
@@ -533,7 +622,9 @@ $('drone').addEventListener('click', async () => {
 });
 pano.onDrone = flying => {
   $('drone').textContent = flying ? 'Landen' : 'Drohnenflug';
-  $('eye').disabled = flying;
+  $('eye').disabled = $('turnRoute').disabled = $('noRoute').disabled = flying;
+  $('routeBar').classList.toggle('flying', flying);
+  $('fly').textContent = flying ? 'Landen' : '▶ Abfliegen';
   $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
   if (flying) droneDot.addTo(map);
   else droneDot.remove();
@@ -600,14 +691,14 @@ async function makeVideo(format) {
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
   lockForVideo(true);
   $('status').textContent = 'Video wird vorbereitet …';
-  const place = current.name ?? 'Gewählter Punkt', [year, month, date] = $('day').value.split('-').map(Number);
+  const place = (pano.route && (pano.route.short || pano.route.name)) ?? current.name ?? 'Gewählter Punkt', [year, month, date] = $('day').value.split('-').map(Number);
   const started = performance.now();
   let message = '';
   try {
     const { blob, extension } = await recordOrbit(pano, {
       format,
       title: place,
-      subtitle: `${Math.round(pano.ground)} m ü. M.${pano.sun ? ` · Licht vom ${date}.${month}.${year}, ${$('timeOut').textContent} Uhr` : ''}`,
+      subtitle: `${pano.route ? $('routeText').textContent : `${Math.round(pano.ground)} m ü. M.`}${pano.sun ? ` · Licht vom ${date}.${month}.${year}, ${$('timeOut').textContent} Uhr` : ''}`,
       credits: $('credits').querySelector(':scope > span').textContent.trim() + (pano.cloudStage.stage.enabled ? ' · Wolken: nach Open-Meteo' : ''),
       signal: recording.signal,
       onProgress: done => {

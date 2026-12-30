@@ -25,6 +25,8 @@ Die veröffentlichte Seite am Handy öffnen (https nötig).
 - `js/weather.js`: Messwerte und Prognose
 - `js/clouds.js`: Wolken und Nebel im Panorama
 - `js/drone.js`: Flugbahn der Drohne
+- `js/routes.js`: Routen auf der Karte finden, laden, zusammensetzen
+- `js/routeDrone.js`: Drohnenflug einer Route entlang
 - `js/recorder.js`: Flug als Video speichern (Mediabunny, MPL-2.0)
 - `js/dem.js`: Höhenkacheln laden
 - `data/peaks.json`: Gipfel aus OpenStreetMap, erneuern mit `python tools/build_peaks.py`
@@ -41,6 +43,10 @@ MeteoSchweiz (Messwerte), Open-Meteo (Prognose, CC BY 4.0, gratis nur für nicht
 ## Wege und Touren
 Wanderwege, Skitouren, Schneeschuhrouten, Mountainbike und Hangneigung sind fertige Ebenen von geo.admin.ch (swisstopo, SAC, ASTRA/SchweizMobil), nur für die Schweiz und Grenzgebiete.
 Klettern kommt aus OpenStreetMap (Klettergebiete, Klettersteige, einzelne Routen) und ist nicht vollständig. Die Tourenbeschriebe des SAC-Tourenportals sind nicht frei nutzbar.
+
+Ein Tippen auf die Karte sucht bei eingeschalteten Touren (ab Zoomstufe 11) Routen über `identify` von api3.geo.admin.ch und bietet sie zur Wahl an.
+Wanderwege gibt es dort nur als Abschnitte bis zur nächsten Verzweigung, sie lassen sich aneinanderhängen; dazu kommen die benannten Routen von SchweizMobil (`ch.astra.wanderland`).
+Die Drohne fliegt rund 90 Sekunden (25 bis 200 m/s, in Kehren langsamer) und landet am Ende der Route. Videos dauern je nach Länge 24 bis 75 Sekunden.
 
 ## Wolken: was das Bild zeigt
 Bewölkung je Höhenstufe aus Open-Meteo (`best_match`) für 3 × 3 Punkte im Abstand von 35 km, dazwischen interpoliert.
