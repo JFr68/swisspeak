@@ -7,6 +7,7 @@ import { describe, direction, loadForecast, loadMeasurement } from './weather.js
 import { Panorama } from './panorama.js';
 import { extended, findRoutes, loadRoute, packRoute, reversed, routeKey, startHeading } from './routes.js';
 import { createTourMapLayers, routeColor, TOURS } from './tours.js';
+import { Profile } from './profile.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
 const L = window.L;
@@ -57,6 +58,8 @@ function showInfo() {
   $('place').textContent = current.name ?? 'Gewählter Punkt';
   const { pose, drone } = pano;
   if (pose && drone.route) {
+    profile.at(drone.at / drone.length);
+    showFlightHeight(drone.above); // auch Ziehen und Zoomen ändern sie
     const km = m => (m / 1000).toFixed(1);
     $('detail').textContent = `Drohne auf ${Math.round(pose.altitude / 10) * 10} m ü. M. · Kilometer ${km(drone.at / drone.length * pano.route.length)} von ${km(pano.route.length)}`;
     return;
@@ -130,12 +133,18 @@ const routeLine = L.layerGroup([
   L.polyline([], { color: routeColor, weight: 5, interactive: false }),
 ]);
 
+const profileDot = L.circleMarker([0, 0], { radius: 7, color: '#14202b', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
+const profile = new Profile($('profile'), spot => {
+  if (spot) profileDot.setLatLng([spot.lat, spot.lon]).addTo(map); else profileDot.remove();
+});
+
 /** Route hervorheben und als Flugweg vormerken; null hebt sie auf. */
 function setRoute(route) {
   if (route === pano.route) return;
   pano.setRoute(route);
   showStar();
-  $('routeBar').hidden = !route;
+  profile.show(route);
+  $('routeBar').hidden = $('heightBar').hidden = !route;
   if (!route) { routeLine.remove(); return; }
   routeLine.eachLayer(line => line.setLatLngs(route.line));
   routeLine.addTo(map);
@@ -637,6 +646,20 @@ $('quality').addEventListener('change', e => {
 });
 $('names').addEventListener('change', e => pano.setShowNames(e.target.checked));
 $('photo').addEventListener('change', updateSun);
+function showFlightHeight(m) {
+  const text = `${Math.round(m / 10) * 10} m`;
+  if ($('flightHeightOut').textContent === text) return;
+  $('flightHeightOut').textContent = text;
+  if (Math.abs($('flightHeight').value - m) > 6) $('flightHeight').value = m;
+}
+pano.flightHeight = Math.max(50, Math.min(1000, +localStorage.getItem('flightHeight') || 200));
+showFlightHeight(pano.flightHeight);
+$('flightHeight').addEventListener('input', e => {
+  pano.flightHeight = +e.target.value;
+  showFlightHeight(pano.flightHeight);
+  if (pano.drone?.route) pano.drone.rise(pano.flightHeight);
+});
+$('flightHeight').addEventListener('change', e => localStorage.setItem('flightHeight', e.target.value));
 $('eye').addEventListener('input', e => { $('eyeOut').textContent = `${e.target.value} m`; pano.setEye(+e.target.value); });
 $('eye').addEventListener('change', () => {
   if (current) Promise.all([updateLabels(), updateHorizon()]).catch(console.error);
@@ -659,6 +682,7 @@ pano.onDrone = flying => {
   $('routeBar').classList.toggle('flying', flying);
   $('fly').textContent = flying ? 'Landen' : '▶ Abfliegen';
   $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
+  if (!flying) showFlightHeight(pano.flightHeight);
   if (flying) droneDot.addTo(map);
   else droneDot.remove();
 };

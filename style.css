@@ -55,6 +55,30 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #routeBar #fly { border-color: #00e5ff; color: #00e5ff; min-width: 7.2em; }
 #routeBar :is(button, a):focus-visible { outline: 2px solid #ffd75e; outline-offset: 1px; }
 #routeBar.flying :not(#fly) { display: none; }
+#heightBar { display: flex; align-items: center; gap: 10px; margin-top: 6px; pointer-events: auto; }
+#heightBar[hidden] { display: none; }
+#heightBar input { flex: 1; min-width: 0; margin: 0; accent-color: #00e5ff; }
+#heightBar input:focus-visible { outline: 2px solid #ffd75e; outline-offset: 2px; }
+#heightBar output { min-width: 3.8em; text-align: right; font-variant-numeric: tabular-nums; }
+.recording #profile, #profile[hidden] { display: none; }
+#profile { margin-top: 6px; min-width: 270px; pointer-events: auto; }
+#profile p { margin: 0 0 2px; font-variant-numeric: tabular-nums; }
+#profile .plot { position: relative; height: 64px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+#profile.loading .plot { visibility: hidden; }
+#profile.failed .plot { display: none; }
+#profile .plot:focus-visible { outline: 2px solid #ffd75e; outline-offset: 2px; }
+#profile svg { display: block; width: 100%; height: 100%; border-bottom: 1px solid #fff5; }
+#profile .area { fill: #00e5ff2b; }
+#profile .done { fill: #00e5ff66; }
+#profile .curve { fill: none; stroke: #00e5ff; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#profile span { position: absolute; font-size: 11px; line-height: 1; text-shadow: 0 0 3px #14202b, 0 0 3px #14202b; pointer-events: none; }
+#profile .top { left: 2px; transform: translateY(-50%); }
+#profile .low { right: 2px; bottom: 4px; }
+#profile.falling .top { left: auto; right: 2px; }
+#profile.falling .low { right: auto; left: 2px; }
+#profile :is(.dot, .cursor) { position: absolute; pointer-events: none; }
+#profile .dot { width: 10px; height: 10px; margin: -7px; border: 2px solid #fff; border-radius: 50%; background: #0b5c9e; }
+#profile .cursor { top: 0; bottom: 0; border-left: 1px solid #fff; }
 #results small { display: block; color: #55636e; }
 #controls #tours { flex-basis: 100%; }
 #viewPane:not(.tours) #tours { display: none; }
@@ -114,6 +138,10 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .folded #info { padding: 3px 9px; }
   #routeBar.flying { display: none; } /* «Landen» steht in der Leiste */
   #routeBar :is(button, a) { min-height: 44px; display: flex; align-items: center; }
+  #profile { min-width: 0; margin-top: 4px; }
+  #heightBar { margin: 0 4px; }
+  #heightBar input { height: 38px; }
+  #profile .plot { height: 48px; margin: 0 4px; }
   #info:has(#routeBar:not([hidden])) { margin-right: 6px; padding-bottom: 6px; }
   .folded #info strong { display: inline; margin-right: 8px; }
   #star, .folded #star { margin: -10px -9px -10px 4px; }
@@ -162,6 +190,15 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   body.wide #credits { margin-bottom: max(2px, env(safe-area-inset-bottom)); }
   #credits img { height: 12px; }
 }
+@media (max-width: 350px) { /* alle Knöpfe der Route in einer Reihe */
+  #routeBar { gap: 4px; }
+  #routeBar :is(button, a), #routeBar #fly { min-width: 0; padding: 2px 6px; }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  #profile .plot { height: 36px; }
+  #profile, #routeBar { margin-top: 2px; }
+}
 @media (max-height: 500px) {
   #controls #settings { max-height: 46vh; overflow-y: auto; }
+  #profile .plot { height: 36px; }
 }

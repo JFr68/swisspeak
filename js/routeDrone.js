@@ -4,7 +4,7 @@ import { clamp, Drone, ease, M_LAT, mix, RAD } from './drone.js';
 import { peaksAlong } from './peaks.js';
 
 const MARGIN = 12000;       // m Gelände rund um die Route, für Sicht auf Gipfel
-const CLEARANCE = 90;       // Mindesthöhe über Boden in m
+const CLEARANCE = [30, 90]; // Mindesthöhe über Boden in m, je nach Flughöhe
 const TURN = 12;            // höchstens so viele Grad je Sekunde, in Kehren fliegt die Drohne langsamer
 const TRANSITION = 5;       // Sekunden für Start und Landung
 const RADIUS = [150, 3000], TILT = [5, 65];
@@ -33,8 +33,8 @@ export class RouteDrone extends Drone {
     const height = await loadArea(west - dLon, south - dLat, east + dLon, north + dLat, size > 30000 ? 11 : 12);
     const drone = new RouteDrone(center, view, height);
     drone.area = size / 2 + MARGIN;
-    drone.radius = 450;
-    drone.tilt = 24;
+    drone.soft = { radius: 0, z: 0 }; // Rest einer Höhenänderung, klingt weich aus
+    drone.rise(200);
     drone.turn = 0; // Umschauen gegenüber der Flugrichtung
     drone.route = route;
     drone._sample(route.line);
@@ -88,14 +88,31 @@ export class RouteDrone extends Drone {
     for (let i = 1; i <= n; i++) this.times.push(this.times[i - 1] + 2 * this.gap / (this.speed[i - 1] + this.speed[i]));
   }
 
+  /** Flughöhe über der Route in m; tiefer heisst auch näher dran. */
+  get above() { return this.radius * Math.tan(this.tilt * RAD); }
+  rise(above) {
+    const before = this.track && { radius: this.radius + this.soft.radius, z: this._between(this.track) + this.soft.z };
+    this.radius = clamp(above * 2.25, [200, 1500]);
+    this.tilt = Math.atan(above / this.radius) / RAD;
+    this.track = null;
+    if (!before) return;
+    this._buildTrack();
+    this.soft = { radius: before.radius - this.radius, z: before.z - this._between(this.track) };
+  }
+
   step(dt) {
+    const fade = Math.exp(-dt / 0.6);
+    this.soft = { radius: this.soft.radius * fade, z: this.soft.z * fade };
     this.progress = clamp(this.progress + (this.landing ? -dt : dt) / TRANSITION, [0, 1]);
     if (!this.held && !this.landing) {
-      this.at = Math.min(this.length, this.at + this._between(this.speed) * dt * ease(this.progress));
+      this.at = Math.min(this.length, this.at + this._between(this.speed) * this._pace * dt * ease(this.progress));
       if (this.at === this.length && this.progress === 1) this.land();
     }
     return !(this.landing && this.progress === 0);
   }
+
+  /** Nahe am Boden wirkt dasselbe Tempo hektisch. */
+  get _pace() { return clamp(this.radius / 450, [0.5, 1]); }
 
   /** Landet auf der Route, wo die Drohne gerade ist. */
   land() {
@@ -116,6 +133,7 @@ export class RouteDrone extends Drone {
   get mark() { return this.at; }
   set mark(at) { this.at = at; }
   seek(from, share) {
+    this.soft = { radius: 0, z: 0 };
     const t = Math.min(1, share) * this.times.at(-1), i = Math.max(1, this.times.findIndex(v => v >= t));
     this.at = (i - 1 + (t - this.times[i - 1]) / (this.times[i] - this.times[i - 1])) * this.gap;
   }
@@ -131,7 +149,7 @@ export class RouteDrone extends Drone {
 
   /** Flughöhe je Wegpunkt: Wunschhöhe, Abstand zum Boden und freie Sicht auf die Route. */
   _buildTrack() {
-    const { radius } = this;
+    const { radius } = this, clearance = clamp(this.above * 0.45, CLEARANCE);
     const raw = this.aim.map((p, i) => {
       const h = (this.heading[i] + this.turn) * RAD, sin = -Math.sin(h), cos = -Math.cos(h);
       const steepest = p.z + radius * Math.tan(55 * RAD);
@@ -139,7 +157,7 @@ export class RouteDrone extends Drone {
       for (let s = radius * 0.2; s < radius; s += Math.max(40, radius / 12)) {
         z = Math.max(z, Math.min(steepest, p.z + (this.ground(p.x + s * sin, p.y + s * cos) + 15 - p.z) * radius / s));
       }
-      for (const s of [-80, 0, 80]) z = Math.max(z, this.ground(p.x + (radius + s) * sin, p.y + (radius + s) * cos) + CLEARANCE);
+      for (const s of [-80, 0, 80]) z = Math.max(z, this.ground(p.x + (radius + s) * sin, p.y + (radius + s) * cos) + clearance);
       return z;
     });
     const n = Math.max(1, Math.round(Math.min(250, this.length / 6) / this.gap));
@@ -149,11 +167,12 @@ export class RouteDrone extends Drone {
 
   pose(ground, eye) {
     if (!this.track) this._buildTrack();
-    const aim = this._between(this.aim), heading = this._between(this.heading) + this.turn, z = this._between(this.track);
+    const aim = this._between(this.aim), heading = this._between(this.heading) + this.turn;
+    const z = this._between(this.track) + this.soft.z, radius = this.radius + this.soft.radius;
     const k = ease(this.progress), { anchor } = this;
     const from = { ...anchor, z: (anchor.landing ? this.ground(anchor.x, anchor.y) : ground) + eye };
-    const x = mix(from.x, aim.x - this.radius * Math.sin(heading * RAD), k), y = mix(from.y, aim.y - this.radius * Math.cos(heading * RAD), k);
-    const pitch = Math.atan2(aim.z - z, this.radius) / RAD;
+    const x = mix(from.x, aim.x - radius * Math.sin(heading * RAD), k), y = mix(from.y, aim.y - radius * Math.cos(heading * RAD), k);
+    const pitch = Math.atan2(aim.z - z, radius) / RAD;
     return {
       lat: this.center.lat + y / M_LAT, lon: this.center.lon + x / this.mLon, x, y,
       altitude: mix(from.z, z, 1 - (1 - this.progress) ** 3), // zuerst vor allem steigen
