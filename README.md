@@ -49,7 +49,8 @@ Ein Tippen auf die Karte sucht bei eingeschalteten Touren (ab Zoomstufe 11) Rout
 Wanderwege gibt es dort nur als Abschnitte bis zur nächsten Verzweigung, sie lassen sich aneinanderhängen; dazu kommen die benannten Routen von SchweizMobil (`ch.astra.wanderland`).
 Das Höhenprofil stammt aus denselben Terrarium-Kacheln wie das Gelände (Zoomstufe 13). Auf- und Abstieg zählen Gegensteigungen erst ab 10 m, sonst summiert sich das Rauschen des Modells.
 Die Drohne fliegt rund 90 Sekunden (25 bis 200 m/s, in Kehren langsamer) und landet am Ende der Route.
-Die Flughöhe (50 bis 1000 m über der Route, Regler «Flughöhe») bestimmt auch den Abstand; über Kuppen und für freie Sicht steigt die Drohne von selbst höher. Videos dauern je nach Länge 24 bis 75 Sekunden.
+Die Flughöhe (50 bis 1000 m über der Route, Regler «Flughöhe») bestimmt auch den Abstand; über Kuppen und für freie Sicht steigt die Drohne von selbst höher.
+Das Tempo (¼- bis 3-fach) gilt für den Flug am Bildschirm, nicht für das Video; in Kehren bleibt die Drehung auf rund 20 Grad je Sekunde begrenzt. Videos dauern je nach Länge 24 bis 75 Sekunden.
 
 ## Wolken: was das Bild zeigt
 Bewölkung je Höhenstufe aus Open-Meteo (`best_match`) für 3 × 3 Punkte im Abstand von 35 km, dazwischen interpoliert.

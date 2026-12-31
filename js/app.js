@@ -659,6 +659,23 @@ $('flightHeight').addEventListener('input', e => {
   showFlightHeight(pano.flightHeight);
   if (pano.drone?.route) pano.drone.rise(pano.flightHeight);
 });
+const TEMPOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3];
+function setTempo(step) {
+  const text = `${['¼', '½', '¾', '1', '1,5', '2', '3'][step]}×`;
+  $('tempo').value = step;
+  $('tempoOut').textContent = text;
+  $('tempo').setAttribute('aria-valuetext', text);
+  pano.tempo = TEMPOS[step];
+  if (pano.drone?.route) pano.drone.tempo = pano.tempo;
+}
+setTempo((TEMPOS.indexOf(+localStorage.getItem('tempo')) + 1 || 4) - 1);
+$('tempo').addEventListener('input', e => setTempo(+e.target.value));
+$('tempo').addEventListener('change', () => localStorage.setItem('tempo', pano.tempo));
+$('pause').addEventListener('click', () => {
+  if (!pano.drone?.route) return;
+  pano.drone.paused = !pano.drone.paused;
+  $('pause').textContent = pano.drone.paused ? 'Weiter' : 'Pause';
+});
 $('flightHeight').addEventListener('change', e => localStorage.setItem('flightHeight', e.target.value));
 $('eye').addEventListener('input', e => { $('eyeOut').textContent = `${e.target.value} m`; pano.setEye(+e.target.value); });
 $('eye').addEventListener('change', () => {
@@ -683,6 +700,8 @@ pano.onDrone = flying => {
   $('fly').textContent = flying ? 'Landen' : '▶ Abfliegen';
   $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
   if (!flying) showFlightHeight(pano.flightHeight);
+  $('tempoBar').hidden = !(flying && pano.drone?.route);
+  $('pause').textContent = 'Pause';
   if (flying) droneDot.addTo(map);
   else droneDot.remove();
 };

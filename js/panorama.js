@@ -60,6 +60,7 @@ export class Panorama {
     this.playing = false; // Tagesablauf läuft
     this.dragging = false;
     this.flightHeight = 200; // m über der Route
+    this.tempo = 1;
     this.onLanded = () => {}; // nach der Landung auf einer Route, mit dem neuen Standort
     this.onDrone = () => {}; // wird bei Start und Ende des Drohnenflugs gerufen
     this.onViewChange = () => {};
@@ -185,7 +186,7 @@ export class Panorama {
     const { position, route } = this;
     const drone = route ? await RouteDrone.create(route, position, this.view) : await Drone.create(position, this.view);
     if (this.position !== position || this.route !== route || this.drone) return; // inzwischen anderer Standort
-    if (route) drone.rise(this.flightHeight);
+    if (route) { drone.rise(this.flightHeight); drone.tempo = this.tempo; }
     this.drone = drone;
     // Beim Laden liegt dort vorübergehend viel zu tiefes Gelände: dann gilt die erwartete Höhe
     if (Math.abs(this.ground - this.expected) > 40) this.ground = this.expected;

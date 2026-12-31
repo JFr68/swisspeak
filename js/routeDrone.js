@@ -6,6 +6,7 @@ import { peaksAlong } from './peaks.js';
 const MARGIN = 12000;       // m Gelände rund um die Route, für Sicht auf Gipfel
 const CLEARANCE = [30, 90]; // Mindesthöhe über Boden in m, je nach Flughöhe
 const TURN = 12;            // höchstens so viele Grad je Sekunde, in Kehren fliegt die Drohne langsamer
+const FAST_TURN = 20;       // dasselbe bei erhöhtem Tempo
 const TRANSITION = 5;       // Sekunden für Start und Landung
 const RADIUS = [150, 3000], TILT = [5, 65];
 
@@ -35,6 +36,9 @@ export class RouteDrone extends Drone {
     drone.area = size / 2 + MARGIN;
     drone.soft = { radius: 0, z: 0 }; // Rest einer Höhenänderung, klingt weich aus
     drone.rise(200);
+    drone.tempo = 1;      // Faktor auf die übliche Geschwindigkeit
+    drone.paused = false;
+    drone.flow = 1;       // folgt Tempo und Pause mit etwas Trägheit
     drone.turn = 0; // Umschauen gegenüber der Flugrichtung
     drone.route = route;
     drone._sample(route.line);
@@ -104,13 +108,22 @@ export class RouteDrone extends Drone {
     const fade = Math.exp(-dt / 0.6);
     this.soft = { radius: this.soft.radius * fade, z: this.soft.z * fade };
     this.progress = clamp(this.progress + (this.landing ? -dt : dt) / TRANSITION, [0, 1]);
+    this.flow += ((this.paused ? 0 : this.tempo) - this.flow) * (1 - Math.exp(-dt / 0.4));
     if (!this.held && !this.landing) {
-      this.at = Math.min(this.length, this.at + this._between(this.speed) * this._pace * dt * ease(this.progress));
+      this.at = Math.min(this.length, this.at + this._velocity() * dt * ease(this.progress));
       if (this.at === this.length && this.progress === 1) this.land();
     }
     return !(this.landing && this.progress === 0);
   }
 
+  /** Geschwindigkeit in m/s; schneller als üblich nur, solange die Kehren ruhig bleiben. */
+  _velocity() {
+    const usual = this._between(this.speed) * this._pace;
+    if (this.flow <= 1) return usual * this.flow;
+    const i = Math.min(Math.floor(this.at / this.gap), this.heading.length - 2);
+    const bend = Math.abs(this.heading[i + 1] - this.heading[i]) / this.gap; // Grad je m
+    return Math.max(usual, Math.min(usual * this.flow, FAST_TURN / (bend || 1e-9)));
+  }
   /** Nahe am Boden wirkt dasselbe Tempo hektisch. */
   get _pace() { return clamp(this.radius / 450, [0.5, 1]); }
 
