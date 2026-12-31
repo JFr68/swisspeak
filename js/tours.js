@@ -77,6 +77,9 @@ function tileProvider(rectangle, requestImage) {
   };
 }
 
+/** Im Routenflug soll nur die gewählte Route zu sehen sein; die Hangneigung ist keine Route. */
+export const shownInFlight = id => id === 'slope';
+
 /** Legt alle Ebenen ausgeschaltet an; verborgene laden nichts. */
 export function createTourLayers(scene) {
   const rectangle = Cesium.Rectangle.fromDegrees(...EXTENT), layers = {};

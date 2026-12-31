@@ -6,7 +6,8 @@ import { Drone } from './drone.js';
 import { RouteDrone } from './routeDrone.js';
 import { ShadowCaster, createShadowMaterial } from './shadow.js';
 import { clock, horizonAt } from './sun.js';
-import { addRouteLayer, createTourLayers, TOURS } from './tours.js';
+import { RouteTrail, trailReady } from './routeTrail.js';
+import { addRouteLayer, createTourLayers, shownInFlight, TOURS } from './tours.js';
 
 const Cesium = window.Cesium;
 const RAD = Math.PI / 180;
@@ -97,6 +98,8 @@ export class Panorama {
     }));
     this.photos = [0, 1].map(i => scene.imageryLayers.get(i));
     this.tours = createTourLayers(scene);
+    this.toursOn = {}; // gewünschte Ebenen; im Routenflug sind sie verborgen
+    this.trail = null; // Zeichnung der Route im Flug
     const sources = Object.assign(document.createElement('span'), { innerHTML: CREDITS });
     this.tourCredits = document.createElement('span');
     sources.append(this.tourCredits);
@@ -184,10 +187,13 @@ export class Panorama {
 
   async startDrone() {
     const { position, route } = this;
-    const drone = route ? await RouteDrone.create(route, position, this.view) : await Drone.create(position, this.view);
+    const [drone, ready] = await Promise.all(route
+      ? [RouteDrone.create(route, position, this.view), trailReady(this.scene)] : [Drone.create(position, this.view)]);
     if (this.position !== position || this.route !== route || this.drone) return; // inzwischen anderer Standort
     if (route) { drone.rise(this.flightHeight); drone.tempo = this.tempo; }
     this.drone = drone;
+    if (ready) this.trail = new RouteTrail(this.scene, drone);
+    this._showTours();
     // Beim Laden liegt dort vorübergehend viel zu tiefes Gelände: dann gilt die erwartete Höhe
     if (Math.abs(this.ground - this.expected) > 40) this.ground = this.expected;
     drone.labels = drone.labels?.map(withCart);
@@ -321,6 +327,9 @@ export class Panorama {
     if (!this.drone) return;
     this.view.fov = this.drone.start.fov;
     this.drone = this.pose = null;
+    this.trail?.destroy();
+    this.trail = null;
+    this._showTours();
     for (const p of this.labels) p.hidden = p.checked = undefined;
     this.checkedFov = undefined;
     for (const p of this.labels) p.clear = undefined;
@@ -370,7 +379,13 @@ export class Panorama {
   }
   /** Wege oder Touren (id aus tours.js) aufs Gelände zeichnen. */
   setTour(id, on) {
-    this.tours[id].show = on;
+    this.toursOn[id] = on;
+    this._showTours();
+  }
+  _showTours() {
+    const along = Boolean(this.drone?.route);
+    for (const id in this.tours) this.tours[id].show = Boolean(this.toursOn[id]) && (!along || shownInFlight(id));
+    if (this.routeLayer) this.routeLayer.show = !this.trail;
     this._creditTours();
   }
   /** Route aus routes.js hervorheben und als Flugweg vormerken; null hebt sie auf. */
@@ -484,6 +499,10 @@ export class Panorama {
     let place = { ...this.position, altitude: this.altitude };
     if (this.drone) {
       place = this.pose = this.drone.pose(this.ground, this.eye);
+      if (this.trail) {
+        const { spot } = this.drone;
+        this.trail.update(this.drone.at, spot, this.groundAt(spot) ?? spot.ground);
+      }
       // Das gezeichnete Gelände kann vom Höhenmodell der Bahn abweichen
       const floor = this.groundAt(place);
       if (floor !== undefined) place.altitude = Math.max(place.altitude, floor + this.eye + 40 * place.level);

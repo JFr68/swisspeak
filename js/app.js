@@ -6,7 +6,7 @@ import { loadShadowGrids } from './shadow.js';
 import { describe, direction, loadForecast, loadMeasurement } from './weather.js';
 import { Panorama } from './panorama.js';
 import { extended, findRoutes, loadRoute, packRoute, reversed, routeKey, startHeading } from './routes.js';
-import { createTourMapLayers, routeColor, TOURS } from './tours.js';
+import { createTourMapLayers, routeColor, shownInFlight, TOURS } from './tours.js';
 import { Profile } from './profile.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
@@ -47,7 +47,8 @@ pano.onViewChange = () => {
     // Im Drohnenflug zeigt der blaue Punkt, wo die Kamera ist
     path.setAttribute('d', pano.pose ? '' : `M0 0L${p(heading - fov / 2)}A58 58 0 0 1 ${p(heading + fov / 2)}Z`);
   }
-  if (pano.pose) droneDot.setLatLng([pano.pose.lat, pano.pose.lon]);
+  if (pano.drone?.route) drawTrail();
+  else if (pano.pose) droneDot.setLatLng([pano.pose.lat, pano.pose.lon]);
   showInfo();
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => history.replaceState(null, '',
@@ -137,6 +138,22 @@ const profileDot = L.circleMarker([0, 0], { radius: 7, color: '#14202b', weight:
 const profile = new Profile($('profile'), spot => {
   if (spot) profileDot.setLatLng([spot.lat, spot.lon]).addTo(map); else profileDot.remove();
 });
+
+const doneLine = L.layerGroup([
+  L.polyline([], { color: '#14202b', weight: 4, opacity: 0.6, interactive: false }),
+  L.polyline([], { color: routeColor, weight: 2, interactive: false }),
+]);
+let trailDrawn = 0;
+/** Im Flug: Punkt auf der Route, geflogene Strecke fein, der Rest kräftig. */
+function drawTrail() {
+  const { spot } = pano.drone, now = performance.now();
+  droneDot.setLatLng([spot.lat, spot.lon]);
+  if (now - trailDrawn < 250) return; // lange Linien nicht für jedes Bild neu zeichnen
+  trailDrawn = now;
+  const { split } = pano.drone;
+  doneLine.eachLayer(line => line.setLatLngs(split.done));
+  routeLine.eachLayer(line => line.setLatLngs(split.rest));
+}
 
 /** Route hervorheben und als Flugweg vormerken; null hebt sie auf. */
 function setRoute(route) {
@@ -625,10 +642,13 @@ for (const id of ['names', 'photo', 'clouds', 'sun', 'snap', ...TOURS.map(t => t
 }
 pano.setShowNames($('names').checked);
 const tourMapLayers = createTourMapLayers(map, spot => goTo(spot));
+function showTourOnMap(id) {
+  if ($(id).checked && (!pano.drone?.route || shownInFlight(id))) tourMapLayers[id].addTo(map); else tourMapLayers[id].remove();
+}
 for (const { id } of TOURS) {
   const show = () => {
     pano.setTour(id, $(id).checked);
-    if ($(id).checked) tourMapLayers[id].addTo(map); else tourMapLayers[id].remove();
+    showTourOnMap(id);
   };
   $(id).addEventListener('change', show);
   show();
@@ -709,7 +729,14 @@ pano.onDrone = flying => {
   $('info').classList.toggle('flying', along);
   $('adjust').setAttribute('aria-expanded', false);
   $('pause').textContent = 'Pause';
-  if (flying) droneDot.addTo(map);
+  for (const { id } of TOURS) showTourOnMap(id);
+  trailDrawn = 0;
+  if (along) doneLine.addTo(map);
+  else {
+    doneLine.remove();
+    if (pano.route) routeLine.eachLayer(line => line.setLatLngs(pano.route.line));
+  }
+  if (flying) droneDot.addTo(map).bringToFront();
   else droneDot.remove();
 };
 

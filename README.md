@@ -27,6 +27,7 @@ Die veröffentlichte Seite am Handy öffnen (https nötig).
 - `js/drone.js`: Flugbahn der Drohne
 - `js/routes.js`: Routen auf der Karte finden, laden, zusammensetzen
 - `js/routeDrone.js`: Drohnenflug einer Route entlang
+- `js/routeTrail.js`: Route im Flug zeichnen (kommende Strecke, geflogene Strecke, aktueller Punkt)
 - `js/profile.js`: Höhenprofil der Route
 - `js/recorder.js`: Flug als Video speichern (Mediabunny, MPL-2.0)
 - `js/dem.js`: Höhenkacheln laden
@@ -50,6 +51,7 @@ Wanderwege gibt es dort nur als Abschnitte bis zur nächsten Verzweigung, sie la
 Das Höhenprofil stammt aus denselben Terrarium-Kacheln wie das Gelände (Zoomstufe 13). Auf- und Abstieg zählen Gegensteigungen erst ab 10 m, sonst summiert sich das Rauschen des Modells.
 Die Drohne fliegt rund 90 Sekunden (25 bis 200 m/s, in Kehren langsamer) und landet am Ende der Route.
 Die Flughöhe (50 bis 1000 m über der Route, Regler «Flughöhe») bestimmt auch den Abstand; über Kuppen und für freie Sicht steigt die Drohne von selbst höher.
+Im Flug sind die übrigen Touren in Karte und Panorama verborgen (ausser der Hangneigung). Die Route zeichnet dann `RouteTrail` als `GroundPolylinePrimitive` mit eigenem Material; kann das Gerät das nicht, bleibt die Kachel-Ebene aus `addRouteLayer`.
 Das Tempo (¼- bis 3-fach) gilt für den Flug am Bildschirm, nicht für das Video; in Kehren bleibt die Drehung auf rund 20 Grad je Sekunde begrenzt. Videos dauern je nach Länge 24 bis 75 Sekunden.
 
 ## Wolken: was das Bild zeigt

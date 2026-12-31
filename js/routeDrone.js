@@ -62,6 +62,7 @@ export class RouteDrone extends Drone {
     const pts = line.map(([lat, lon]) => ({ x: (lon - this.center.lon) * this.mLon, y: (lat - this.center.lat) * M_LAT }));
     const along = [0];
     for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    this.along = along; // m bis zu jedem Punkt der Linie
     this.length = along.at(-1);
     const n = Math.round(clamp(this.length / 25, [4, 2500]));
     this.gap = this.length / n;
@@ -135,6 +136,19 @@ export class RouteDrone extends Drone {
     this.anchor = { x: p.x, y: p.y, landing: true };
     this.start.heading = this._between(this.heading) + this.turn;
     this.start.pitch = -2;
+  }
+
+  /** Stelle auf der Route, bei der die Drohne gerade ist. */
+  get spot() {
+    const { x, y } = this._between(this.path);
+    return { lat: this.center.lat + y / M_LAT, lon: this.center.lon + x / this.mLon, ground: this.ground(x, y) };
+  }
+  /** Linie [[lat, lon], ...], geteilt in geflogen und noch vor uns. */
+  get split() {
+    const { line } = this.route, { lat, lon } = this.spot;
+    let i = this.along.findIndex(d => d > this.at);
+    if (i < 0) i = line.length;
+    return { done: [...line.slice(0, i), [lat, lon]], rest: [[lat, lon], ...line.slice(i)] };
   }
 
   /** Wo man nach der Landung steht. */
