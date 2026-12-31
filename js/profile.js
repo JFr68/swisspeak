@@ -127,6 +127,7 @@ export class Profile {
     const before = this.looking;
     this.looking = share === null || !this.data ? null : Math.max(0, Math.min(1, share));
     this.cursor.hidden = this.looking === null;
+    this.box.classList.toggle('looking', this.looking !== null);
     if (this.looking !== null) {
       this.cursor.style.left = `${this.looking * 100}%`;
       this._value(this.looking);

@@ -63,6 +63,7 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #heightBar input, #tempoBar input { flex: 1; width: 0; min-width: 0; margin: 0; accent-color: #00e5ff; }
 #heightBar input:focus-visible, #tempoBar input:focus-visible, #pause:focus-visible { outline: 2px solid #ffd75e; outline-offset: 2px; }
 #heightBar output, #tempoBar output { min-width: 3.8em; text-align: right; font-variant-numeric: tabular-nums; }
+#adjust { display: none; }
 .recording #profile, #profile[hidden] { display: none; }
 #profile { margin-top: 6px; min-width: 270px; pointer-events: auto; }
 #profile p { margin: 0 0 2px; font-variant-numeric: tabular-nums; }
@@ -149,6 +150,24 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   #profile .plot { height: 48px; margin: 0 4px; }
   #info:has(#routeBar:not([hidden])) { margin-right: 6px; padding-bottom: 6px; }
   .folded #info strong { display: inline; margin-right: 8px; }
+  /* Im Routenflug nur Profil und Pause, die Regler auf Tippen */
+  body:not(.wide) #info.flying { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 6px; width: 100%; }
+  .recording #info.flying { display: none !important; }
+  #info.flying > * { grid-column: 1 / -1; }
+  #info.flying #place { grid-area: 1 / 1 / 2 / 3; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #info.flying #star { grid-area: 1 / 3; justify-self: end; }
+  #info.flying #profile { grid-area: 4 / 1; margin: 2px 0 0; }
+  #info.flying #profile:not(.looking, .loading, .failed) p { display: none; }
+  #info.flying #tempoBar { display: contents; }
+  #info.flying :is(#pause, #adjust) { grid-row: 4; align-self: end; height: 44px; }
+  #info.flying #pause { grid-column: 2; min-width: 4.9em; padding: 2px 6px; }
+  #info.flying #adjust { grid-column: 3; display: grid; place-items: center; width: 44px; padding: 0; color: inherit; background: none; border: 1px solid #fff8; border-radius: 4px; }
+  #info.flying #adjust[aria-expanded=true] { color: #ffd75e; border-color: #ffd75e; }
+  #adjust:focus-visible { outline: 2px solid #ffd75e; outline-offset: 1px; }
+  #adjust svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+  #info.flying #heightBar { grid-row: 5; }
+  #info.flying #tempoBar label { grid-area: 6 / 1 / 7 / -1; margin: 0 4px; }
+  #info.flying:has(#adjust[aria-expanded=false]) :is(#heightBar, #tempoBar label) { display: none; }
   #star, .folded #star { margin: -10px -9px -10px 4px; }
   #credits { font-size: 9.5px; line-height: 1.25; margin: 0 8px; }
   /* Leiste unten, darüber das Blatt zum gewählten Thema */

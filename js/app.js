@@ -671,6 +671,10 @@ function setTempo(step) {
 setTempo((TEMPOS.indexOf(+localStorage.getItem('tempo')) + 1 || 4) - 1);
 $('tempo').addEventListener('input', e => setTempo(+e.target.value));
 $('tempo').addEventListener('change', () => localStorage.setItem('tempo', pano.tempo));
+$('adjust').addEventListener('click', e => {
+  const button = e.currentTarget;
+  button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') !== 'true');
+});
 $('pause').addEventListener('click', () => {
   if (!pano.drone?.route) return;
   pano.drone.paused = !pano.drone.paused;
@@ -700,7 +704,10 @@ pano.onDrone = flying => {
   $('fly').textContent = flying ? 'Landen' : '▶ Abfliegen';
   $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
   if (!flying) showFlightHeight(pano.flightHeight);
-  $('tempoBar').hidden = !(flying && pano.drone?.route);
+  const along = Boolean(flying && pano.drone?.route);
+  $('tempoBar').hidden = !along;
+  $('info').classList.toggle('flying', along);
+  $('adjust').setAttribute('aria-expanded', false);
   $('pause').textContent = 'Pause';
   if (flying) droneDot.addTo(map);
   else droneDot.remove();

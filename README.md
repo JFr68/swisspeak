@@ -59,6 +59,7 @@ Höhe und Menge folgen der Prognose, Form und genaue Lage der einzelnen Wolken s
 ## Bedienung am Handy
 Bis 760 px Breite oder 500 px Höhe ersetzt eine Leiste mit fünf Symbolen die Bedienelemente. «Sonne», «Touren», «Video» und «Ansicht» öffnen je ein Blatt (`data-sheet` an `#viewPane`), «Drohne» startet und landet.
 Ein Tippen ins Panorama schliesst das Blatt oder blendet Karte und Bedienung aus und wieder ein. Die Quellenangaben bleiben dabei immer sichtbar.
+Im Routenflug zeigt die Tafel nur Titel, Position, Höhenprofil und Pause (`#info.flying`); Flughöhe und Tempo erscheinen über den Knopf mit den Reglern.
 
 ## Gespeicherte Einstellungen
 Im Browser auf dem Gerät (`localStorage`): Gipfelnamen, Luftbild, Wolken, Sonne, «Auf nahen Gipfel springen», eingeschaltete Touren, Kartenart, Bildqualität, Videoformat und Lieblingsorte.
