@@ -87,8 +87,13 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #controls #tours { flex-basis: 100%; }
 #viewPane:not(.tours) #tours { display: none; }
 body.dropping::after { content: 'GPX-Tour hier ablegen'; position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #14202bcc; color: #fff; font-size: 24px; pointer-events: none; }
-#garmin { max-width: min(440px, calc(100vw - 24px)); box-sizing: border-box; border: 1px solid #fff4; border-radius: 8px; padding: 16px 18px; background: #14202b; color: #fff; font-size: 15px; line-height: 1.4; }
-#garmin::backdrop { background: #0008; }
+/* Gewöhnliche Tafel statt <dialog>: Der Rest der App bleibt immer bedienbar */
+#garmin { position: fixed; z-index: 2500; inset: 12px; margin: auto; width: fit-content; height: fit-content; max-width: min(440px, calc(100vw - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-shadow: 0 4px 24px #000a; border: 1px solid #fff4; border-radius: 8px; padding: 16px 18px; background: #14202b; color: #fff; font-size: 15px; line-height: 1.4; }
+#garmin[hidden] { display: none; }
+#garmin:focus { outline: none; }
+#garmin #garminClose { float: right; width: 44px; margin: -10px -12px 4px 8px; padding: 0; justify-content: center; border: 0; font-size: 18px; }
+#garmin button:disabled { opacity: 0.5; }
+#garmin #garminVersion { margin: 0; font-size: 12px; color: #b9c6d0; }
 #garmin h2 { margin: 0 0 8px; font-size: 18px; }
 #garmin p { margin: 0 0 10px; }
 #garmin ol { margin: 0 0 12px; padding-left: 20px; }

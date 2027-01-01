@@ -160,6 +160,7 @@ function drawTrail() {
 function setRoute(route) {
   if (route === pano.route) return;
   pano.setRoute(route);
+  closeGarmin(); // die Datei gehört zur bisherigen Route
   showStar();
   profile.show(route);
   $('routeBar').hidden = $('heightBar').hidden = !route;
@@ -725,6 +726,7 @@ pano.onDrone = flying => {
   $('drone').textContent = flying ? 'Landen' : 'Drohnenflug';
   $('eye').disabled = $('turnRoute').disabled = $('noRoute').disabled = flying;
   $('routeBar').classList.toggle('flying', flying);
+  if (flying) closeGarmin();
   $('fly').textContent = flying ? 'Landen' : '▶ Abfliegen';
   $('tabDrone').lastChild.textContent = flying ? 'Landen' : 'Drohne';
   if (!flying) showFlightHeight(pano.flightHeight);
@@ -825,22 +827,34 @@ function garminSteps(share) {
     ? 'Datei speichern. Dann in der App «Dateien» unter «Downloads» die Datei gedrückt halten, «Teilen» und «Connect» wählen. Erscheint «Connect» dort, entfällt Schritt 2.'
     : onPhone ? 'Datei speichern. Öffnest du sie danach aus den Downloads mit «Connect», entfällt Schritt 2.' : 'Datei speichern.';
 }
+function closeGarmin() {
+  $('garmin').hidden = true;
+  garminFile = null;
+}
 $('toGarmin').addEventListener('click', async () => {
   const { route } = pano;
   if (!route) return;
-  $('toGarmin').disabled = true;
+  closeGarmin();
+  garminSteps(onPhone && Boolean(navigator.canShare?.({ files: [new File(['x'], 'x.gpx', { type: 'application/gpx+xml' })] })));
+  $('garminShare').disabled = $('garminSave').disabled = true;
+  $('garminNote').textContent = 'Datei wird vorbereitet …';
+  $('garminVersion').textContent = `SwissPeak, Fassung vom ${new Date(document.lastModified).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })}`;
+  $('garmin').hidden = false;
+  $('garmin').focus({ preventScroll: true });
   try {
-    // Die Datei entsteht vor dem Öffnen: Teilen ist nur unmittelbar nach dem Antippen erlaubt
-    garminFile = await routeFile(route, true);
-    garminSteps(onPhone && Boolean(navigator.canShare?.({ files: [garminFile] })));
+    // Die Datei entsteht vor dem Teilen: Das ist nur unmittelbar nach dem Antippen erlaubt
+    const file = await routeFile(route, true);
+    if ($('garmin').hidden || pano.route !== route) return;
+    garminFile = file;
+    $('garminShare').disabled = $('garminSave').disabled = false;
     $('garminNote').textContent = usbHint;
-    $('garmin').showModal();
   } catch (err) {
     console.error(err);
-    note('Die Route konnte nicht vorbereitet werden.');
+    $('garminNote').textContent = 'Die Route konnte nicht vorbereitet werden.';
   }
-  $('toGarmin').disabled = false;
 });
+$('garminClose').addEventListener('click', closeGarmin);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeGarmin(); });
 $('garminSave').addEventListener('click', () => {
   save(garminFile, garminFile.name);
   $('garminNote').textContent = `Gespeichert als «${garminFile.name}», siehe Downloads. ${usbHint}`;
@@ -858,10 +872,6 @@ $('garminShare').addEventListener('click', async () => {
   }
 });
 $('garminOther').addEventListener('click', () => garminSteps(false));
-$('garmin').addEventListener('click', e => { // Tippen neben die Anleitung schliesst sie
-  const box = $('garmin').getBoundingClientRect();
-  if (e.target === $('garmin') && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) $('garmin').close();
-});
 
 const videoTab = document.querySelector('#tabs [data-sheet=video]');
 $('video').hidden = videoTab.hidden = !canRecord;

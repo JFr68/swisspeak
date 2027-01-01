@@ -45,10 +45,13 @@ function lineOf(nodes) {
 const escape = text => String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
   .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 
-/** Route als GPX 1.1 mit Höhen aus dem Geländemodell; ohne Netz ohne Höhen. */
+/** Route als GPX 1.1 mit Höhen aus dem Geländemodell; ohne oder mit sehr langsamem Netz ohne Höhen. */
 export async function writeGpx({ name, info, credit, line }) {
   let heights = [];
-  try { heights = await heightsAt(line.map(([lat, lon]) => ({ lat, lon }))); } catch (err) { console.error(err); }
+  try {
+    const late = new Promise((_, fail) => setTimeout(fail, 6000, new Error('Höhen zu langsam')));
+    heights = await Promise.race([heightsAt(line.map(([lat, lon]) => ({ lat, lon }))), late]);
+  } catch (err) { console.error(err); }
   const points = line.map(([lat, lon], i) => {
     const ele = Number.isFinite(heights[i]) ? `<ele>${heights[i].toFixed(1)}</ele>` : '';
     return `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${ele}</trkpt>`;
