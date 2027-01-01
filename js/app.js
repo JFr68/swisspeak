@@ -858,6 +858,10 @@ $('garminShare').addEventListener('click', async () => {
   }
 });
 $('garminOther').addEventListener('click', () => garminSteps(false));
+$('garmin').addEventListener('click', e => { // Tippen neben die Anleitung schliesst sie
+  const box = $('garmin').getBoundingClientRect();
+  if (e.target === $('garmin') && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) $('garmin').close();
+});
 
 const videoTab = document.querySelector('#tabs [data-sheet=video]');
 $('video').hidden = videoTab.hidden = !canRecord;
