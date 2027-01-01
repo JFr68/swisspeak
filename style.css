@@ -49,7 +49,7 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #quality option { color: #1d2730; background: #fff; }
 #quality, #day { font: inherit; color: #fff; color-scheme: dark; background: none; border: 1px solid #fff8; border-radius: 4px; padding: 1px 6px; }
 #routeBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; pointer-events: auto; }
-#routeBar[hidden], #routeBar a:not([href]) { display: none; }
+#routeBar[hidden], #routeBar [hidden], #routeBar a:not([href]) { display: none; }
 #routeText { flex-basis: 100%; }
 #routeBar :is(button, a) { font: inherit; color: inherit; text-decoration: none; background: none; border: 1px solid #fff8; border-radius: 4px; padding: 2px 10px; cursor: pointer; }
 #routeBar #fly { border-color: #00e5ff; color: #00e5ff; min-width: 7.2em; }
@@ -86,6 +86,7 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #results small { display: block; color: #55636e; }
 #controls #tours { flex-basis: 100%; }
 #viewPane:not(.tours) #tours { display: none; }
+body.dropping::after { content: 'GPX-Tour hier ablegen'; position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #14202bcc; color: #fff; font-size: 24px; pointer-events: none; }
 #tours p { margin: 0; font-size: 12px; }
 #tourButton[aria-expanded=true] { background: #fff3; }
 .key { display: inline-block; width: 18px; height: 5px; margin-right: 6px; border: 1px solid #fff; vertical-align: middle; box-sizing: content-box; }
@@ -190,6 +191,7 @@ section { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   #controls :is(select, #day, #now) { min-height: 44px; padding: 0 10px; font-size: 16px; } /* unter 16px zoomt das iPhone hinein */
   [data-sheet=view] #viewControls, #viewPane[data-sheet=tours] #controls #tours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
   .key { display: block; margin: 0 0 4px; }
+  #controls #loadGpx { grid-column: 1 / 3; min-height: 44px; margin: 4px 0; }
   #tours p { grid-column: 1 / 3; padding: 2px 0 6px; }
   #viewPane #tours label { gap: 6px; font-size: 14px; }
   :is(#viewControls, #tours) label { display: flex; align-items: center; gap: 10px; min-height: 46px; line-height: 1.2; }

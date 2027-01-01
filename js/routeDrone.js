@@ -31,7 +31,7 @@ export class RouteDrone extends Drone {
     const center = { lat: (south + north) / 2, lon: (west + east) / 2 };
     const dLat = MARGIN / M_LAT, mLon = M_LAT * Math.cos(center.lat * RAD), dLon = MARGIN / mLon;
     const size = Math.max((north - south) * M_LAT, (east - west) * mLon);
-    const height = await loadArea(west - dLon, south - dLat, east + dLon, north + dLat, size > 30000 ? 11 : 12);
+    const height = await loadArea(west - dLon, south - dLat, east + dLon, north + dLat, [250000, 100000, 30000].reduce((z, limit) => size > limit ? z - 1 : z, 12));
     const drone = new RouteDrone(center, view, height);
     drone.area = size / 2 + MARGIN;
     drone.soft = { radius: 0, z: 0 }; // Rest einer Höhenänderung, klingt weich aus

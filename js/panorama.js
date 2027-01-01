@@ -397,7 +397,7 @@ export class Panorama {
   }
   _creditTours() {
     const shown = TOURS.filter(t => this.tours[t.id].show).map(t => t.credit);
-    const used = [...new Set(this.route ? [...shown, this.route.credit] : shown)];
+    const used = [...new Set(this.route ? [...shown, this.route.credit] : shown)].filter(Boolean);
     this.tourCredits.textContent = used.length ? ` · Touren: © ${used.join(', ')}` : '';
     this.scene.requestRender();
   }

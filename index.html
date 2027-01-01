@@ -40,7 +40,7 @@
   <div id="status" role="status"></div>
   <div id="bottom">
   <div id="info"><button id="star" type="button" aria-label="Als Lieblingsort merken" aria-pressed="false" hidden>☆</button><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span>
-    <div id="routeBar" hidden><span id="routeText"></span><button id="fly" type="button">▶ Abfliegen</button><button id="turnRoute" type="button">Umkehren</button><a id="routeLink" target="_blank" rel="noopener">Beschrieb</a><button id="noRoute" type="button" aria-label="Route abwählen" title="Route abwählen">✕</button></div>
+    <div id="routeBar" hidden><span id="routeText"></span><button id="fly" type="button">▶ Abfliegen</button><button id="turnRoute" type="button">Umkehren</button><a id="routeLink" target="_blank" rel="noopener">Beschrieb</a><button id="saveGpx" type="button" title="Route als GPX-Datei speichern">Als GPX</button><button id="noRoute" type="button" aria-label="Route abwählen" title="Route abwählen">✕</button></div>
     <div id="profile" hidden></div>
     <label id="heightBar" hidden title="Höhe der Drohne über der Route">Flughöhe <input id="flightHeight" type="range" min="50" max="1000" step="10" value="200"> <output id="flightHeightOut">200 m</output></label>
     <button id="adjust" type="button" aria-expanded="false" aria-label="Flughöhe und Tempo einstellen" title="Flughöhe und Tempo einstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m6 0h1M4 17h1m6 0h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
@@ -72,6 +72,7 @@
         <label><input id="climb" type="checkbox"> <span><i class="key" style="background: linear-gradient(90deg, #ff8c00 50%, #ff4fd8 50%)"></i>Klettern</span></label>
         <label><input id="bike" type="checkbox"> <span><i class="key" style="background: #d06400"></i>Mountainbike</span></label>
         <label><input id="slope" type="checkbox"> <span><i class="key" style="background: linear-gradient(90deg, #f8e800 20%, #f86d20 20% 40%, #e0005a 40% 60%, #c987bd 60% 80%, #505050 80%)"></i>Hangneigung ab 30°</span></label>
+        <button id="loadGpx" type="button">GPX-Tour laden</button><input id="gpxFile" type="file" hidden>
         <p>Route auf der Karte antippen, um ihr entlang zu fliegen. Nur zur Orientierung, nicht zur Tourenplanung.</p>
       </fieldset>
     </div>

@@ -7,6 +7,7 @@ import { describe, direction, loadForecast, loadMeasurement } from './weather.js
 import { Panorama } from './panorama.js';
 import { extended, findRoutes, loadRoute, packRoute, reversed, routeKey, startHeading } from './routes.js';
 import { createTourMapLayers, routeColor, shownInFlight, TOURS } from './tours.js';
+import { readGpx, writeGpx } from './gpx.js';
 import { Profile } from './profile.js';
 import { canRecord, recordOrbit } from './recorder.js';
 
@@ -167,6 +168,7 @@ function setRoute(route) {
   routeLine.addTo(map);
   $('routeText').textContent = [route.info, `${(route.length / 1000).toFixed(1)} km`].filter(Boolean).join(' · ');
   if (route.link) $('routeLink').href = route.link; else $('routeLink').removeAttribute('href');
+  $('saveGpx').hidden = Boolean(route.link); // Touren mit Beschrieb gibt es beim SAC
 }
 
 /** Route wählen und sich an ihren Anfang stellen. */
@@ -181,18 +183,20 @@ function showRoute(route) {
   map.fitBounds(L.latLngBounds(route.line), { paddingTopLeft: [20, 60], paddingBottomRight: [20, 20], maxZoom: 15 });
 }
 
+/** Zeile für die Ergebnisliste. */
+function row(text, small, action) {
+  const li = document.createElement('li'), button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+  if (small) button.append(Object.assign(document.createElement('small'), { textContent: small }));
+  button.onclick = action;
+  li.append(button);
+  return li;
+}
+
 /** Beim Tippen auf die Karte: Routen an dieser Stelle zur Wahl anbieten, sonst stand() ausführen. */
 async function offerRoutes(latlng, stand) {
   const ids = TOURS.map(t => t.id).filter(id => id !== 'slope' && $(id).checked);
   if (!ids.length || map.getZoom() < 11) { stand(); return; }
   const id = ++searchId;
-  const row = (text, small, action) => {
-    const li = document.createElement('li'), button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
-    if (small) button.append(Object.assign(document.createElement('small'), { textContent: small }));
-    button.onclick = action;
-    li.append(button);
-    return li;
-  };
   const here = row('Hier stehen', '', () => { searchId++; showResults(false); stand(); });
   const wait = Object.assign(document.createElement('li'), { innerHTML: '<p>Routen werden gesucht …</p>' });
   $('results').replaceChildren(here, wait);
@@ -742,6 +746,64 @@ pano.onDrone = flying => {
 
 // --- Video ---
 let recording = null; // AbortController, solange ein Video entsteht
+/** Meldung, die von selbst wieder verschwindet. */
+function note(message) {
+  $('status').textContent = message;
+  if (message) setTimeout(() => { if ($('status').textContent === message) $('status').textContent = ''; }, 8000);
+}
+
+// --- GPX ---
+async function openGpx(file) {
+  if (!file) return;
+  if ($('viewPane').classList.contains('recording')) return;
+  const id = ++searchId;
+  showResults(false);
+  $('status').textContent = 'GPX-Tour wird geladen …';
+  try {
+    const routes = await readGpx(file);
+    if (id !== searchId) return;
+    $('status').textContent = '';
+    if ($('viewPane').dataset.sheet) showSheet('');
+    document.body.classList.remove('wide');
+    if (routes.length === 1) { showRoute(routes[0]); return; }
+    $('results').replaceChildren(...routes.map(r => row(r.name, `${r.info} · ${(r.length / 1000).toFixed(1)} km`, () => { showResults(false); showRoute(r); })));
+    showResults(true);
+  } catch (err) {
+    console.error(err);
+    if (id === searchId) note(err.message);
+  }
+}
+// Handys kennen den Dateityp oft nicht und würden GPX-Dateien sonst ausgrauen
+if (!matchMedia('(pointer: coarse)').matches) $('gpxFile').accept = '.gpx,application/gpx+xml';
+$('loadGpx').addEventListener('click', () => $('gpxFile').click());
+$('gpxFile').addEventListener('change', e => {
+  openGpx(e.target.files[0]);
+  e.target.value = ''; // dieselbe Datei soll sich nochmals wählen lassen
+});
+const hasFile = e => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+addEventListener('drop', e => {
+  if (!hasFile(e)) return;
+  e.preventDefault();
+  document.body.classList.remove('dropping');
+  openGpx(e.dataTransfer.files[0]);
+});
+$('saveGpx').addEventListener('click', async () => {
+  const { route } = pano;
+  if (!route) return;
+  $('saveGpx').disabled = true;
+  try {
+    const named = route.kind === 'path' ? routeEntry(route).name : route.name;
+    save(await writeGpx({ ...route, name: named }), `${named.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.gpx`);
+    note('GPX-Datei gespeichert, siehe Downloads.');
+  } catch (err) {
+    console.error(err);
+    note('Die GPX-Datei konnte nicht gespeichert werden.');
+  }
+  $('saveGpx').disabled = false;
+});
+
 const videoTab = document.querySelector('#tabs [data-sheet=video]');
 $('video').hidden = videoTab.hidden = !canRecord;
 
@@ -828,8 +890,7 @@ async function makeVideo(format) {
   recording = null;
   awake?.release();
   lockForVideo(false);
-  $('status').textContent = message;
-  if (message) setTimeout(() => { if ($('status').textContent === message) $('status').textContent = ''; }, 8000);
+  note(message);
 }
 addEventListener('beforeunload', e => { if (recording) e.preventDefault(); });
 

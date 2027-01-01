@@ -7,6 +7,9 @@ const NOISE = 10;      // m; kleinere Gegensteigungen sind meist Ungenauigkeiten
 const MIN_SPAN = 150;  // m; flache Routen sollen nicht wie Berge aussehen
 const TOP = 12, BOTTOM = 92; // Bereich der Kurve in der 100 hohen Zeichnung
 
+/** Geländehöhe je Punkt { lat, lon }. Lädt nur die Kacheln unter der Route, nicht das ganze Rechteck darum. */
+export const heightsAt = spots => Promise.all(spots.map(async ({ lat, lon }) => (await loadArea(lon, lat, lon, lat, ZOOM))(lat, lon)));
+
 /** Höhen in gleichen Abständen: { heights, spots, up, down }. */
 export async function loadProfile({ line }) {
   const pts = line.map(([lat, lon]) => ({ lat, lon })), along = [0];
@@ -19,8 +22,7 @@ export async function loadProfile({ line }) {
     const t = Math.min(1, (d - along[j]) / (along[j + 1] - along[j] || 1)), a = pts[j], b = pts[j + 1];
     spots.push({ lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t });
   }
-  // Je Punkt nur die eigene Kachel, nicht das ganze Rechteck um die Route; loadArea merkt sich die Kacheln
-  const heights = await Promise.all(spots.map(async ({ lat, lon }) => (await loadArea(lon, lat, lon, lat, ZOOM))(lat, lon)));
+  const heights = await heightsAt(spots);
   return { heights, spots, ...climb(heights) };
 }
 

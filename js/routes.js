@@ -118,7 +118,7 @@ export function extended(route, next) {
     { d: gap(line[0], add.at(-1)), line: [...add, ...line] }, { d: gap(line[0], back.at(-1)), line: [...back, ...line] },
   ].sort((a, b) => a.d - b.d);
   if (best.d > 60) return null;
-  return { key: undefined, ids: [...route.ids, ...next.ids], kind: 'path', name: 'Eigene Route', info: '', credit: route.credit === next.credit ? route.credit : `${route.credit}, ${next.credit}`, line: best.line, length: lengthOf(best.line) };
+  return { key: undefined, ids: [...route.ids, ...next.ids], kind: 'path', name: 'Eigene Route', info: '', credit: [...new Set([route.credit, next.credit])].filter(Boolean).join(', '), line: best.line, length: lengthOf(best.line) };
 }
 
 /** Kennung samt Richtung; gemerkte Routen behalten ihre, obwohl die Linie vereinfacht ist. */
