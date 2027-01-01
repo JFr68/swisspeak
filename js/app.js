@@ -789,11 +789,14 @@ addEventListener('drop', e => {
   document.body.classList.remove('dropping');
   openGpx(e.dataTransfer.files[0]);
 });
-/** Die gewählte Route als GPX-Datei. */
-async function routeFile(route) {
+/** Name nur aus einfachen Zeichen: Das Handy legt die Datei zum Teilen unter diesem Namen ab. */
+const plainName = name => name.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[^\w. -]/g, '').trim() || 'Route';
+/** Die gewählte Route als GPX-Datei; plain: mit einfachem Namen. */
+async function routeFile(route, plain) {
   const name = route.kind === 'path' ? routeEntry(route).name : route.name;
-  const blob = await writeGpx({ ...route, name });
-  return new File([blob], `${name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.gpx`, { type: blob.type });
+  const text = await writeGpx({ ...route, name });
+  const title = name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
+  return new File([text], `${plain ? plainName(title) : title}.gpx`, { type: 'application/gpx+xml' });
 }
 $('saveGpx').addEventListener('click', async () => {
   const { route } = pano;
@@ -812,12 +815,15 @@ $('saveGpx').addEventListener('click', async () => {
 
 // --- Garmin: Eine Webseite darf nicht selbst mit der Uhr sprechen, der Weg führt über Garmin Connect ---
 const onPhone = matchMedia('(pointer: coarse)').matches;
+const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPads geben sich als Mac aus
 const usbHint = onPhone ? '' : 'Mit USB-Kabel geht es bei vielen Uhren auch ohne Konto: Datei in den Ordner GARMIN\\NewFiles der Uhr kopieren.';
 let garminFile = null;
 function garminSteps(share) {
   $('garminShareStep').hidden = $('garminAppStep').hidden = !share;
   $('garminSaveStep').hidden = $('garminWebStep').hidden = share;
-  $('garminSaveText').textContent = onPhone ? 'Datei speichern. Öffnest du sie danach aus den Downloads mit «Connect», entfällt Schritt 2.' : 'Datei speichern.';
+  $('garminSaveText').textContent = onApple
+    ? 'Datei speichern. Dann in der App «Dateien» unter «Downloads» die Datei gedrückt halten, «Teilen» und «Connect» wählen. Erscheint «Connect» dort, entfällt Schritt 2.'
+    : onPhone ? 'Datei speichern. Öffnest du sie danach aus den Downloads mit «Connect», entfällt Schritt 2.' : 'Datei speichern.';
 }
 $('toGarmin').addEventListener('click', async () => {
   const { route } = pano;
@@ -825,7 +831,7 @@ $('toGarmin').addEventListener('click', async () => {
   $('toGarmin').disabled = true;
   try {
     // Die Datei entsteht vor dem Öffnen: Teilen ist nur unmittelbar nach dem Antippen erlaubt
-    garminFile = await routeFile(route);
+    garminFile = await routeFile(route, true);
     garminSteps(onPhone && Boolean(navigator.canShare?.({ files: [garminFile] })));
     $('garminNote').textContent = usbHint;
     $('garmin').showModal();
@@ -840,15 +846,18 @@ $('garminSave').addEventListener('click', () => {
   $('garminNote').textContent = `Gespeichert als «${garminFile.name}», siehe Downloads. ${usbHint}`;
 });
 $('garminShare').addEventListener('click', async () => {
+  const start = performance.now();
   try {
     await navigator.share({ files: [garminFile] });
   } catch (err) {
-    if (err.name === 'AbortError') return; // selbst abgebrochen
-    console.error(err); // manche Browser geben GPX-Dateien nicht an andere Apps weiter
+    // Safari meldet auch dann «abgebrochen», wenn die Auswahl gar nie erschienen ist
+    if (err.name === 'AbortError' && performance.now() - start > 1000) return;
+    console.error(err);
     garminSteps(false);
-    $('garminNote').textContent = 'Dieser Browser kann GPX-Dateien nicht teilen. Mit Speichern geht es auch.';
+    $('garminNote').textContent = `Das Teilen hat nicht geklappt (${err.name}). Mit Speichern geht es auch.`;
   }
 });
+$('garminOther').addEventListener('click', () => garminSteps(false));
 
 const videoTab = document.querySelector('#tabs [data-sheet=video]');
 $('video').hidden = videoTab.hidden = !canRecord;

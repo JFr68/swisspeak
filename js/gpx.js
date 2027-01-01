@@ -54,7 +54,7 @@ export async function writeGpx({ name, info, credit, line }) {
     return `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${ele}</trkpt>`;
   });
   const about = [info, credit && `Daten: © ${credit}`].filter(Boolean).join(' · ');
-  return new Blob([`<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="SwissPeak" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escape(name)}</name>${about ? `\n    <desc>${escape(about)}</desc>` : ''}
@@ -66,5 +66,5 @@ ${points.join('\n')}
     </trkseg>
   </trk>
 </gpx>
-`], { type: 'application/gpx+xml' });
+`;
 }
