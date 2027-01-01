@@ -39,8 +39,21 @@
   <canvas id="overlay" tabindex="0" aria-label="Panorama: ziehen zum Umschauen, Mausrad zum Zoomen"></canvas>
   <div id="status" role="status"></div>
   <div id="bottom">
+  <dialog id="garmin" aria-labelledby="garminTitle">
+    <h2 id="garminTitle">An Garmin-Uhr senden</h2>
+    <p>Die Route kommt über dein Konto bei Garmin Connect auf die Uhr.</p>
+    <ol>
+      <li id="garminShareStep">Datei teilen und in der Auswahl «Connect» antippen.<button id="garminShare" type="button">Datei teilen</button></li>
+      <li id="garminSaveStep"><span id="garminSaveText"></span><button id="garminSave" type="button">GPX-Datei speichern</button></li>
+      <li id="garminWebStep">In Garmin Connect bei den Strecken auf «Importieren» gehen, die Datei wählen und die Strecke speichern.<a href="https://connect.garmin.com/app/courses" target="_blank" rel="noopener">Garmin Connect öffnen</a></li>
+      <li id="garminAppStep">Die Strecke in der App Garmin Connect speichern.</li>
+      <li>In Garmin Connect unter «Training» und «Strecken» die Strecke öffnen, «An Gerät senden» wählen und die Uhr synchronisieren.</li>
+    </ol>
+    <p id="garminNote"></p>
+    <form method="dialog"><button>Schliessen</button></form>
+  </dialog>
   <div id="info"><button id="star" type="button" aria-label="Als Lieblingsort merken" aria-pressed="false" hidden>☆</button><strong id="place">SwissPeak</strong><span id="detail"></span><span id="sunInfo"></span><span id="cloudInfo"></span>
-    <div id="routeBar" hidden><span id="routeText"></span><button id="fly" type="button">▶ Abfliegen</button><button id="turnRoute" type="button">Umkehren</button><a id="routeLink" target="_blank" rel="noopener">Beschrieb</a><button id="saveGpx" type="button" title="Route als GPX-Datei speichern">Als GPX</button><button id="noRoute" type="button" aria-label="Route abwählen" title="Route abwählen">✕</button></div>
+    <div id="routeBar" hidden><span id="routeText"></span><button id="fly" type="button">▶ Abfliegen</button><button id="turnRoute" type="button">Umkehren</button><a id="routeLink" target="_blank" rel="noopener">Beschrieb</a><button id="saveGpx" type="button" title="Route als GPX-Datei speichern">Als GPX</button><button id="toGarmin" type="button" title="Route an eine Garmin-Uhr senden">Garmin</button><button id="noRoute" type="button" aria-label="Route abwählen" title="Route abwählen">✕</button></div>
     <div id="profile" hidden></div>
     <label id="heightBar" hidden title="Höhe der Drohne über der Route">Flughöhe <input id="flightHeight" type="range" min="50" max="1000" step="10" value="200"> <output id="flightHeightOut">200 m</output></label>
     <button id="adjust" type="button" aria-expanded="false" aria-label="Flughöhe und Tempo einstellen" title="Flughöhe und Tempo einstellen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m6 0h1M4 17h1m6 0h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>

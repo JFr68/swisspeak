@@ -53,7 +53,8 @@ Das Höhenprofil stammt aus denselben Terrarium-Kacheln wie das Gelände (Zoomst
 Die Drohne fliegt rund 90 Sekunden (25 bis 200 m/s, in Kehren langsamer) und landet am Ende der Route.
 Die Flughöhe (50 bis 1000 m über der Route, Regler «Flughöhe») bestimmt auch den Abstand; über Kuppen und für freie Sicht steigt die Drohne von selbst höher.
 GPX-Touren (`js/gpx.js`): «GPX-Tour laden» unter «Touren» oder Datei ins Fenster ziehen. Gelesen werden Tracks und Routen, die Datei bleibt auf dem Gerät. Höhen und Zeiten aus der Datei werden nicht verwendet.
-«Als GPX» speichert die gewählte Route samt Höhen aus dem Geländemodell; bei Touren mit Beschrieb im SAC-Tourenportal fehlt der Knopf.
+«Als GPX» speichert die gewählte Route samt Höhen aus dem Geländemodell; bei Touren mit Beschrieb im SAC-Tourenportal fehlt der Knopf, ebenso «Garmin».
+«Garmin» führt die Route über Garmin Connect auf die Uhr: am Handy über das Teilen-Menü, sonst mit gespeicherter Datei und Import. Direkt senden ginge nur über die Courses API, die Garmin bewilligen muss und die einen eigenen Server braucht.
 Im Flug sind die übrigen Touren in Karte und Panorama verborgen (ausser der Hangneigung). Die Route zeichnet dann `RouteTrail` als `GroundPolylinePrimitive` mit eigenem Material; kann das Gerät das nicht, bleibt die Kachel-Ebene aus `addRouteLayer`.
 Das Tempo (¼- bis 3-fach) gilt für den Flug am Bildschirm, nicht für das Video; in Kehren bleibt die Drehung auf rund 20 Grad je Sekunde begrenzt. Videos dauern je nach Länge 24 bis 75 Sekunden.
 

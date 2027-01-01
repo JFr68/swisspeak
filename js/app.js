@@ -168,7 +168,7 @@ function setRoute(route) {
   routeLine.addTo(map);
   $('routeText').textContent = [route.info, `${(route.length / 1000).toFixed(1)} km`].filter(Boolean).join(' · ');
   if (route.link) $('routeLink').href = route.link; else $('routeLink').removeAttribute('href');
-  $('saveGpx').hidden = Boolean(route.link); // Touren mit Beschrieb gibt es beim SAC
+  $('saveGpx').hidden = $('toGarmin').hidden = Boolean(route.link); // Touren mit Beschrieb gibt es beim SAC
 }
 
 /** Route wählen und sich an ihren Anfang stellen. */
@@ -789,19 +789,65 @@ addEventListener('drop', e => {
   document.body.classList.remove('dropping');
   openGpx(e.dataTransfer.files[0]);
 });
+/** Die gewählte Route als GPX-Datei. */
+async function routeFile(route) {
+  const name = route.kind === 'path' ? routeEntry(route).name : route.name;
+  const blob = await writeGpx({ ...route, name });
+  return new File([blob], `${name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.gpx`, { type: blob.type });
+}
 $('saveGpx').addEventListener('click', async () => {
   const { route } = pano;
   if (!route) return;
   $('saveGpx').disabled = true;
   try {
-    const named = route.kind === 'path' ? routeEntry(route).name : route.name;
-    save(await writeGpx({ ...route, name: named }), `${named.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.gpx`);
+    const file = await routeFile(route);
+    save(file, file.name);
     note('GPX-Datei gespeichert, siehe Downloads.');
   } catch (err) {
     console.error(err);
     note('Die GPX-Datei konnte nicht gespeichert werden.');
   }
   $('saveGpx').disabled = false;
+});
+
+// --- Garmin: Eine Webseite darf nicht selbst mit der Uhr sprechen, der Weg führt über Garmin Connect ---
+const onPhone = matchMedia('(pointer: coarse)').matches;
+const usbHint = onPhone ? '' : 'Mit USB-Kabel geht es bei vielen Uhren auch ohne Konto: Datei in den Ordner GARMIN\\NewFiles der Uhr kopieren.';
+let garminFile = null;
+function garminSteps(share) {
+  $('garminShareStep').hidden = $('garminAppStep').hidden = !share;
+  $('garminSaveStep').hidden = $('garminWebStep').hidden = share;
+  $('garminSaveText').textContent = onPhone ? 'Datei speichern. Öffnest du sie danach aus den Downloads mit «Connect», entfällt Schritt 2.' : 'Datei speichern.';
+}
+$('toGarmin').addEventListener('click', async () => {
+  const { route } = pano;
+  if (!route) return;
+  $('toGarmin').disabled = true;
+  try {
+    // Die Datei entsteht vor dem Öffnen: Teilen ist nur unmittelbar nach dem Antippen erlaubt
+    garminFile = await routeFile(route);
+    garminSteps(onPhone && Boolean(navigator.canShare?.({ files: [garminFile] })));
+    $('garminNote').textContent = usbHint;
+    $('garmin').showModal();
+  } catch (err) {
+    console.error(err);
+    note('Die Route konnte nicht vorbereitet werden.');
+  }
+  $('toGarmin').disabled = false;
+});
+$('garminSave').addEventListener('click', () => {
+  save(garminFile, garminFile.name);
+  $('garminNote').textContent = `Gespeichert als «${garminFile.name}», siehe Downloads. ${usbHint}`;
+});
+$('garminShare').addEventListener('click', async () => {
+  try {
+    await navigator.share({ files: [garminFile] });
+  } catch (err) {
+    if (err.name === 'AbortError') return; // selbst abgebrochen
+    console.error(err); // manche Browser geben GPX-Dateien nicht an andere Apps weiter
+    garminSteps(false);
+    $('garminNote').textContent = 'Dieser Browser kann GPX-Dateien nicht teilen. Mit Speichern geht es auch.';
+  }
 });
 
 const videoTab = document.querySelector('#tabs [data-sheet=video]');
